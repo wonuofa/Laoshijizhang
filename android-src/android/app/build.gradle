@@ -21,10 +21,10 @@ android {
             }
         }
     }
-    namespace "com.example.laoshijizhang"
+    namespace "com.wonuofa.ledger"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.example.laoshijizhang"
+        applicationId "com.wonuofa.ledger"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 10306
