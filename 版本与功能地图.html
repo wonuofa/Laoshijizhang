@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>老实记账很枯燥吧 · 版本与功能地图</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:32px 20px 60px;background:#faf8f6;color:#2b2724;
+  font:15px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:880px;margin:0 auto}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.4px}
+.sub{color:#8a8179;font-size:13.5px;margin-bottom:28px}
+h2{font-size:17px;margin:38px 0 14px;padding-bottom:8px;border-bottom:1px solid #e8e2dc}
+.hero{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+.stat{flex:1;min-width:130px;background:#fff;border:1px solid #ebe5df;border-radius:12px;padding:14px 16px}
+.stat b{display:block;font-size:24px;line-height:1.2;letter-spacing:-.5px}
+.stat span{font-size:12px;color:#8a8179}
+table{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff;
+  border:1px solid #ebe5df;border-radius:12px;overflow:hidden}
+th{text-align:left;font-size:12px;color:#8a8179;font-weight:500;
+  padding:10px 12px;background:#f6f2ee;border-bottom:1px solid #ebe5df}
+td{padding:10px 12px;border-bottom:1px solid #f2ede8;vertical-align:top}
+tr:last-child td{border-bottom:none}
+td.v{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums;color:#c2410c}
+td.v.hot{color:#0369a1}
+td.d{white-space:nowrap;color:#a89f96;font-size:12.5px}
+td.t{font-weight:500;white-space:nowrap}
+td.x{color:#6b635b;font-size:13px}
+.sec{margin-top:14px}
+.grp{background:#fff;border:1px solid #ebe5df;border-radius:12px;padding:4px 18px 14px;margin-bottom:14px}
+.grp h3{font-size:14.5px;margin:14px 0 6px;color:#c2410c}
+.grp ul{margin:0;padding-left:18px;font-size:13.5px;color:#4a443e}
+.grp li{margin:4px 0}
+.grp li b{color:#2b2724}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:5px;
+  background:#f1ece7;color:#8a8179;margin-left:6px;vertical-align:1px}
+.tag.new{background:#fed7aa;color:#9a3412}
+.note{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px 16px;
+  font-size:13px;color:#7c2d12;margin-top:10px}
+</style></head><body><div class="wrap">
+
+<h1>老实记账很枯燥吧</h1>
+<div class="sub">版本与功能地图 · 生成于 2026-12-04</div>
+
+<div class="hero">
+  <div class="stat"><b>v1.2.23</b><span>当前 App 版本</span></div>
+  <div class="stat"><b>v1.2.24</b><span>当前内容版本</span></div>
+  <div class="stat"><b>43</b><span>次冷更新（装 APK）</span></div>
+  <div class="stat"><b>5</b><span>次热更新（换网页）</span></div>
+</div>
+
+<h2>冷更新 · 装 APK 才能生效</h2>
+<table><thead><tr><th>版本</th><th>日期</th><th>这次做了什么</th><th>说明</th></tr></thead>
+<tbody><tr><td class="v">v1.0.0</td><td class="d">12-02</td><td class="t">首版</td><td class="x">纯本地 APK，数据在 IndexedDB，手机独立运行，不依赖电脑</td></tr>
+<tr><td class="v">v1.0.1</td><td class="d">12-02</td><td class="t">修复图表</td><td class="x">canvas 被 DPR 正反馈撑高，图被拉成竖条</td></tr>
+<tr><td class="v">v1.0.2</td><td class="d">12-02</td><td class="t">自定义分类 + 固定支出可编辑</td><td class="x">柱顶标签；分类不再写死</td></tr>
+<tr><td class="v">v1.0.3</td><td class="d">12-02</td><td class="t">收入确认到账</td><td class="x">收入计划可手动确认，也能从账本自动监听</td></tr>
+<tr><td class="v">v1.0.4</td><td class="d">12-02</td><td class="t">活动钱包</td><td class="x">范围预算（至少–最多）、存钱、花钱、支出归属到活动</td></tr>
+<tr><td class="v">v1.0.5</td><td class="d">12-02</td><td class="t">初始化设置</td><td class="x">首次使用引导：起点现金、基金、固定支出</td></tr>
+<tr><td class="v">v1.0.6</td><td class="d">12-02</td><td class="t">修锁定口径</td><td class="x">活动钱包存钱反而让「可分配」变高，逻辑反了</td></tr>
+<tr><td class="v">v1.0.7</td><td class="d">12-02</td><td class="t">钱包改版</td><td class="x">确认到账落进账本；活动卡片重排</td></tr>
+<tr><td class="v">v1.0.8</td><td class="d">12-03</td><td class="t">图表页 5 张</td><td class="x">分组可折叠</td></tr>
+<tr><td class="v">v1.0.9</td><td class="d">12-03</td><td class="t">预算页说人话</td><td class="x">通俗/专业两套用词</td></tr>
+<tr><td class="v">v1.0.10</td><td class="d">12-03</td><td class="t">图表加到 13 张</td><td class="x">分类趋势、金额分布、全年日历…</td></tr>
+<tr><td class="v">v1.0.11</td><td class="d">12-03</td><td class="t">折线配色</td><td class="x"></td></tr>
+<tr><td class="v">v1.0.12</td><td class="d">12-03</td><td class="t">图表 18 张</td><td class="x"></td></tr>
+<tr><td class="v">v1.0.13</td><td class="d">12-03</td><td class="t">股票图 + 高铁</td><td class="x"></td></tr>
+<tr><td class="v">v1.0.14</td><td class="d">12-03</td><td class="t">图表 25 张</td><td class="x"></td></tr>
+<tr><td class="v">v1.0.15</td><td class="d">12-03</td><td class="t">图表分组排序</td><td class="x">可拖动调整顺序</td></tr>
+<tr><td class="v">v1.1.0</td><td class="d">12-03</td><td class="t">债务</td><td class="x">借入/借出实体，还款记流水不进收支</td></tr>
+<tr><td class="v">v1.1.1</td><td class="d">12-03</td><td class="t">财务状态图</td><td class="x">现金/欠款/净资产三条线</td></tr>
+<tr><td class="v">v1.1.2</td><td class="d">12-03</td><td class="t">债务入口</td><td class="x">设置里直达</td></tr>
+<tr><td class="v">v1.2.0</td><td class="d">12-04</td><td class="t">在线更新</td><td class="x">App 内检查新版并下载安装</td></tr>
+<tr><td class="v">v1.2.1</td><td class="d">12-04</td><td class="t">短信记账</td><td class="x">读银行短信识别金额、卡号、余额</td></tr>
+<tr><td class="v">v1.2.2</td><td class="d">12-04</td><td class="t">短信修复</td><td class="x">权限回调注解写错</td></tr>
+<tr><td class="v">v1.2.3</td><td class="d">12-04</td><td class="t">授权引导</td><td class="x">小米侧载应用被拦时的 5 步说明</td></tr>
+<tr><td class="v">v1.2.4</td><td class="d">12-04</td><td class="t">短信诊断</td><td class="x">显示卡在哪一步</td></tr>
+<tr><td class="v">v1.2.5</td><td class="d">12-04</td><td class="t">短信排查</td><td class="x">不再限 3 天，扫全库</td></tr>
+<tr><td class="v">v1.2.6</td><td class="d">12-04</td><td class="t">全库搜银行</td><td class="x">跳过条数限制直查</td></tr>
+<tr><td class="v">v1.2.7</td><td class="d">12-04</td><td class="t">查短信库</td><td class="x">逐个探 URI —— 同时**改名「老实记账很枯燥吧」**</td></tr>
+<tr><td class="v">v1.2.8</td><td class="d">12-04</td><td class="t">通知监听</td><td class="x">短信库读不到，改从**系统通知栏**拿。花呗/微信/支付宝来源识别</td></tr>
+<tr><td class="v">v1.2.9</td><td class="d">12-04</td><td class="t">修授权引导</td><td class="x">开关状态和系统授权混在一起，跳过了引导</td></tr>
+<tr><td class="v">v1.2.10</td><td class="d">12-04</td><td class="t">去重</td><td class="x">一笔支付被记两次（通知 + 短信各一次）→ 改业务指纹判断</td></tr>
+<tr><td class="v">v1.2.11</td><td class="d">12-04</td><td class="t">退款</td><td class="x">钱回来了但不是收入，可指向原支出冲减</td></tr>
+<tr><td class="v">v1.2.12</td><td class="d">12-04</td><td class="t">来源与备注</td><td class="x">待确认里独立显示微信/支付宝/银行，备注框空出来给商户名</td></tr>
+<tr><td class="v">v1.2.13</td><td class="d">12-04</td><td class="t">付款方式 + 花呗</td><td class="x">花呗消费不动现金、记欠款；净资产当天下跌</td></tr>
+<tr><td class="v">v1.2.14</td><td class="d">12-04</td><td class="t">付款方式独立成行</td><td class="x">按来源自动预选，点它不触发确认</td></tr>
+<tr><td class="v">v1.2.15</td><td class="d">12-04</td><td class="t">装上热更新能力</td><td class="x">CapacitorUpdater，自托管 bundle</td></tr>
+<tr><td class="v">v1.2.16</td><td class="d">12-04</td><td class="t">修启动闪退</td><td class="x">notifyAppReady 调得太晚，被判定成崩溃并强杀重启</td></tr>
+<tr><td class="v">v1.2.17</td><td class="d">12-04</td><td class="t">崩溃日志</td><td class="x">原生 UncaughtExceptionHandler + 网页报错，可分享可清空</td></tr>
+<tr><td class="v">v1.2.18</td><td class="d">12-04</td><td class="t">还欠款</td><td class="x">把负债当活动一样处理：花呗和借款共用还款入口</td></tr>
+<tr><td class="v">v1.2.19</td><td class="d">12-04</td><td class="t">新图标</td><td class="x">粉发 + K 线</td></tr>
+<tr><td class="v">v1.2.20</td><td class="d">12-04</td><td class="t">图标 68% + 热更新 checksum</td><td class="x">插件强制要求 SHA-256，不传直接抛</td></tr>
+<tr><td class="v">v1.2.21</td><td class="d">12-04</td><td class="t">修热更新状态</td><td class="x">current() 返回嵌套结构，版本在 bundle.version</td></tr>
+<tr><td class="v">v1.2.22</td><td class="d">12-04</td><td class="t">清旧热更包</td><td class="x">新 APK 被旧 bundle 盖住，修复永远跑不到</td></tr>
+<tr><td class="v">v1.2.23</td><td class="d">12-04</td><td class="t">修死循环</td><td class="x">内置已最新时不再反复提示热更</td></tr></tbody></table>
+
+<h2>热更新 · 换网页，不重装</h2>
+<table><thead><tr><th>版本</th><th>日期</th><th>这次做了什么</th><th>说明</th></tr></thead>
+<tbody><tr><td class="v hot">b15–b21</td><td class="d">12-04</td><td class="t">早期热更包</td><td class="x">命名不统一，与 App 版本混在一起</td></tr>
+<tr><td class="v hot">1.2.21</td><td class="d">12-04</td><td class="t">内容版号统一</td><td class="x">开始和 App 共用一套十进制版本号</td></tr>
+<tr><td class="v hot">1.2.22</td><td class="d">12-04</td><td class="t">current() 兜底</td><td class="x">插件返回不准时用本地记录</td></tr>
+<tr><td class="v hot">1.2.23</td><td class="d">12-04</td><td class="t">与 1.2.23 APK 同版</td><td class="x"></td></tr>
+<tr><td class="v hot">1.2.24</td><td class="d">12-04</td><td class="t">现金与活动分离</td><td class="x">顶部现金扣掉活动钱包锁定部分；活动新增「是否从现金中划走」</td></tr></tbody></table>
+
+<h2>现在有什么功能</h2>
+
+<div class="grp">
+<h3>记一笔</h3>
+<ul>
+<li><b>大号数字键盘</b>，输金额就走，不用切页面</li>
+<li><b>分类</b>：吃喝 / 玩乐 / 交通 / 房租水电 / 创作 / 其他 + 自己加的 + 退款 / 还欠款 / 收入</li>
+<li><b>付款方式</b>：银行卡 / 微信 / 支付宝 / 花呗 —— 选花呗会让你定每月几号还</li>
+<li><b>活动归属</b>：这笔算到哪个活动钱包里（不归属也行）</li>
+<li><b>退款可指向原单</b>：选一笔以前的支出，这笔就冲减那一笔的分类，不算收入</li>
+<li><b>还欠款</b>：花呗和借款共用一个入口，动现金但不进支出</li>
+</ul>
+</div>
+
+<div class="grp">
+<h3>自动记账（待确认）<span class="tag new">主力</span></h3>
+<ul>
+<li>读<b>系统通知栏</b>：银行短信弹窗、银行 App 到账提醒、微信/支付宝支付通知</li>
+<li>认出<b>金额、卡尾号、方向、余额、来源</b>（微信 / 支付宝 / 哪家银行）</li>
+<li>待确认卡片里能<b>直接写备注</b>、改付款方式、选分类，或一键记成退款/还款</li>
+<li><b>按业务指纹去重</b>：同一笔被通知和短信各抓一次，只算一笔</li>
+<li>内置<b>诊断面板</b>：卡在哪一步（权限 / 收到几条 / 认出几条）一眼看到</li>
+<li>后台每 20 秒扫一次，前台自动刷新</li>
+</ul>
+</div>
+
+<div class="grp">
+<h3>明细</h3>
+<ul>
+<li>按天分组，每天小计</li>
+<li>每笔标出分类、活动归属、付款方式，退款写「退的是 12-04 午饭」，花呗写「12-25 前还」（过期变红）</li>
+<li>点开可改可删，支持负数（退款 / AA 收回）</li>
+</ul>
+</div>
+
+<div class="grp">
+<h3>预算</h3>
+<ul>
+<li><b>固定支出</b>：自动（跟账本某个分类走）/ 手动（自己点扣款）</li>
+<li><b>活动钱包</b>：范围预算（至少–最多）、存钱、花钱、余额条；可设「是否从现金中划走」</li>
+<li><b>收入计划</b>：按日期排，可手动确认到账，也能从账本关键词自动监听</li>
+<li><b>两套用词</b>：通俗（手上有 / 还会进账 / 能自由花）/ 专业（可用 / 已锁定 / 可分配）</li>
+<li><b>可分配额</b>：只算本月要掏的钱，未来的活动不提前占现金</li>
+</ul>
+</div>
+
+<div class="grp">
+<h3>债务</h3>
+<ul>
+<li><b>借入 / 借出</b>：一条实体，有金额、已还、期限；还款记流水但不进收支</li>
+<li><b>花呗</b>：不建实体，就是一笔笔带还款日的记录；预算页不出现，去明细看</li>
+<li><b>净资产</b> = 总现金 + 基金 − 花呗 − 欠别人的 + 别人欠我的</li>
+</ul>
+</div>
+
+<div class="grp">
+<h3>图表 · 18 张，全部自绘</h3>
+<ul>
+<li>本月每日支出 · 月度收支 · 累计结余 · 本月日历</li>
+<li>分类趋势 · 单笔金额分布 · 全年日历 · 周几花得多</li>
+<li>本月的 K 线 · 这个月跟上个月比 · 日常 vs 非日常 · 哪一类哪个月爆了</li>
+<li>每一笔长什么样 · 越花越快还是越花越慢 · 买得更多还是更贵 · 靠大额撑还是靠日常堆 · 哪个月周末最疯</li>
+<li>另有<b>现金曲线</b>（含基金）和<b>财务状态</b>（现金 / 欠款 / 净资产三条线）</li>
+<li>可折叠、可拖动排序；Canvas 手绘，零图表库依赖</li>
+</ul>
+</div>
+
+<div class="grp">
+<h3>设置</h3>
+<ul>
+<li>起点（初始现金 / 基金）· 基金市值随时可改</li>
+<li>自定义分类 · 预算用词 · 自动记账 · 日志 · 版本与更新</li>
+<li><b>日志</b>：App 每次启动记一行，闪退记完整堆栈，能看能分享能清空</li>
+<li><b>更新</b>：App 版本和内容版本分开显示，网页改动走热更新，只有换图标/加权限才需要重装</li>
+</ul>
+</div>
+
+<div class="grp">
+<h3>数据</h3>
+<ul>
+<li><b>local-first</b>：全部存手机 IndexedDB，不联网也能用，没有服务器账号</li>
+<li>两端同步靠导出/导入同步包合并（按 id + updated_at，删除是墓碑）</li>
+<li>桌面端另有本地服务（127.0.0.1:8890）</li>
+</ul>
+</div>
+
+<div class="note">
+<b>这一路踩的坑，值得记一笔：</b><br>
+短信读不到 → 不是 ROM 不给，是「通知类短信」权限没开；
+开权限还说读不到 → 银行那条短信根本不在短信库里，得从通知栏拿；
+热更新失败 → 插件强制要 SHA-256 校验值；
+热更成功了却显示「内置」→ 插件返回的是嵌套结构，读错了字段；
+装了新 APK 修复还在 → 旧热更包优先级更高，把新代码盖住了。<br>
+<br>共同点：<b>每次都是「表面现象」和「真实原因」隔了一层</b>。靠猜都猜错过，最后都是把原始数据抖出来才定位的。
+</div>
+
+</div></body></html>

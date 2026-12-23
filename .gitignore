@@ -1,0 +1,98 @@
+# ============ 绝不能公开 ============
+
+# 云服务密钥（泄露 = 别人能刷你的腾讯云账单）
+server/cos.env
+*.env
+!*.env.example
+
+# 签名证书（泄露 = 别人能签出"你的"应用覆盖安装）
+android-signing/
+*.jks
+*.keystore
+
+# 签名密码（同样不能公开）
+android-src/android/keystore.properties
+android-src/android/local.properties
+
+# 登录态 / Cookie
+ck.txt
+
+# ============ 真实数据 ============
+
+# 我的账目
+app/data/ledger.json
+app/data/*.json
+ledger/budget.json
+ledger/预算快照.md
+预算快照.md
+
+# 财务状态快照
+a1.json
+a2.json
+
+# 支付宝 / 微信原始账单
+_bills/
+_bills2/
+*.csv
+
+# 合同等私人文件
+_contract/
+
+# ============ 构建产物 ============
+
+app/dist/
+server/data/app-latest.bin
+server/data/bundle.zip
+*.apk
+*.aab
+*.bin
+
+# Android 编译产物（源码在 android-src/，这些是生成物）
+android-src/android/**/build/
+android-src/android/.gradle/
+android-src/android/app/src/main/assets/public/
+android-src/www/
+android-src/node_modules/
+
+# ============ 临时与截图 ============
+
+_shots/
+_icon*
+*.psd
+nul
+
+# ============ 系统垃圾 ============
+
+.DS_Store
+Thumbs.db
+desktop.ini
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+
+# ============ 开发过程记录（含个人财务分析，比账目更敏感）============
+.workbuddy/
+.wbapp_*
+
+# ============ 旧系统的数据与日志 ============
+ledger/backups/
+ledger/.data/
+ledger/logs/
+ledger/run.log
+ledger/config.json
+ledger/*.bak
+ledger/bin/
+
+# ============ 脚本产生的中间文件 ============
+*.log
+
+# ============ 账本本体与备份（最敏感）============
+*.xlsx
+*.xls
+记账-迁移包-*.json
+账单分析_*.html
+迁移包*.json
+
+# ============ 素材原图（IP 相关，不适合放进公开仓库）============
+pinkgirl-*

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f766e'/%3E%3Ctext x='50' y='72' font-size='62' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3E%C2%A5%3C/text%3E%3C/svg%3E">
+<title>记账</title>
+<link rel="stylesheet" href="/s/style.css">
+</head>
+<body>
+
+<div id="login" class="login" hidden>
+  <div class="login-box">
+    <div class="login-mark">¥</div>
+    <h1>记账</h1>
+    <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="口令">
+    <button id="loginBtn" class="primary">进入</button>
+    <p id="loginMsg" class="muted"></p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="hdr">
+    <nav class="tabs">
+      <button class="tab on" data-view="ledger">记账</button>
+      <button class="tab" data-view="budget">预算</button>
+    </nav>
+    <div class="hdr-nums">
+      <div class="hn"><i>现金</i><b id="hCash">—</b></div>
+      <div class="hn"><i>总资产</i><b id="hTotal">—</b></div>
+    </div>
+    <button class="icon" id="btnCfg" title="设置">⚙</button>
+  </header>
+
+  <main>
+   <div id="viewLedger">
+    <!-- ============ 输入区 ============ -->
+    <section class="entry card">
+      <div class="dates">
+        <input type="date" id="fDate">
+        <button class="chip" data-day="0">今天</button>
+        <button class="chip" data-day="1">昨天</button>
+        <button class="chip" id="chipLast">补记</button>
+        <span class="hint" id="lastHint"></span>
+      </div>
+
+      <div class="amt-row">
+        <span class="cur">¥</span>
+        <input id="fAmt" inputmode="decimal" autocomplete="off" placeholder="0.00" enterkeyhint="done">
+        <span class="sign" id="signHint"></span>
+      </div>
+
+      <div class="cats" id="cats"></div>
+
+      <input id="fNote" class="note" placeholder="备注，可不填" autocomplete="off" enterkeyhint="done">
+
+      <button class="primary" id="btnAdd">记一笔<kbd>Enter</kbd></button>
+    </section>
+
+    <!-- ============ 待保存 ============ -->
+    <section class="queue card" id="queueBox" hidden>
+      <div class="card-hd">
+        <span>待保存 <b id="qCount">0</b> 笔 <em id="qSum"></em></span>
+        <button class="link" id="btnClearQ">清空</button>
+      </div>
+      <ul id="qList" class="qlist"></ul>
+      <button class="primary save" id="btnSave">全部存进 Excel</button>
+    </section>
+
+    <!-- ============ 仪表盘 ============ -->
+    <section class="dash">
+      <div class="kpis">
+        <div class="kpi"><i>现金</i><b id="kCash">—</b><s id="kCashSub"></s></div>
+        <div class="kpi kpi-edit" id="kpiTotalCard"><i>总资产 <span class="pencil">✎</span></i><b id="kTotal">—</b><s id="kTotalSub"></s></div>
+        <div class="kpi"><i>本月支出</i><b id="kMOut">—</b><s id="kMOutSub"></s></div>
+        <div class="kpi"><i>本月结余</i><b id="kMNet">—</b><s id="kMNetSub"></s></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-hd">
+          <span>资产状况</span>
+          <div class="legend">
+            <i style="--c:#0e7490">现金</i>
+            <i style="--c:#1d4ed8">总资产</i>
+            <i style="--c:#a16207">基金</i>
+          </div>
+        </div>
+        <div class="canvas-wrap"><canvas id="c1"></canvas><div class="tip" id="t1"></div></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-hd">
+          <span>累计支出与收入</span>
+          <div class="legend">
+            <i style="--c:#059669">累计收入</i>
+            <i style="--c:#dc2626">累计支出</i>
+          </div>
+        </div>
+        <div class="canvas-wrap"><canvas id="c2"></canvas><div class="tip" id="t2"></div></div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-hd"><span>本月分类</span><em id="monthTag"></em></div>
+          <div id="catBars" class="catbars"></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-hd">
+            <span>每日支出</span>
+            <div class="legend">
+              <i style="--c:#b91c1c">超 300</i>
+              <i style="--c:#b91c1c">超 500 封顶</i>
+              <em>近 30 天</em>
+            </div>
+          </div>
+          <div class="canvas-wrap small"><canvas id="c3"></canvas><div class="tip" id="t3"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <span>最近记录</span>
+          <button class="link" id="btnMore">显示全部</button>
+        </div>
+        <div id="recList" class="reclist"></div>
+      </div>
+    </section>
+    </div><!-- /viewLedger -->
+
+    <!-- ============ 预算 ============ -->
+    <div id="viewBudget" hidden>
+      <section class="card bg-sum">
+        <div class="card-hd"><span>这个月还能怎么花</span><em id="bgMonth"></em></div>
+        <div class="bg-nums">
+          <div><i>可用</i><b id="bgAvail">—</b><s id="bgAvailSub">现金 + 还会到账</s></div>
+          <div><i>已锁定</i><b id="bgLock">—</b><s>固定支出 + 活动</s></div>
+          <div><i>可分配</i><b id="bgLeft">—</b><s id="bgLeftSub"></s></div>
+        </div>
+        <div class="bg-stack" id="bgStack"></div>
+        <div class="bg-inc" id="bgInc"></div>
+        <div class="bg-acts">
+          <button class="primary" id="bgAuto">按优先级自动分配</button>
+          <button class="ghost" id="bgExport" title="导出 Markdown 快照，可直接拖给 AI">导出</button>
+        </div>
+      </section>
+
+      <div class="bg-grid">
+        <div>
+          <section class="card" id="cardFixed">
+            <div class="card-hd"><span>固定支出</span><em>永远排在活动前面</em></div>
+            <div id="bgFixed" class="envlist"></div>
+          </section>
+          <section class="card" id="cardStores">
+            <div class="card-hd"><span>钱放在哪</span><em>活动已预留合计</em></div>
+            <div id="bgStores" class="storelist"></div>
+          </section>
+        </div>
+        <div>
+          <section class="card" id="cardEvents">
+            <div class="card-hd"><span>活动钱包</span><button class="link" id="bgAdd">+ 加一个</button></div>
+            <div id="bgEvents" class="envlist"></div>
+          </section>
+          <section class="card" id="cardDone" hidden>
+            <div class="card-hd"><span>已完成</span><em id="bgDoneN"></em></div>
+            <div id="bgDone" class="donelist"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============ 设置抽屉 ============ -->
+  <div id="drawer" class="drawer" hidden>
+    <div class="drawer-card">
+      <div class="card-hd"><span>设置</span><button class="link" id="btnCloseCfg">关闭</button></div>
+
+      <div class="set-block">
+        <label>基金市值</label>
+        <div class="inline">
+          <span class="set-val" id="setFundVal">—</span>
+          <button class="btn" id="btnFundOpen">修改</button>
+        </div>
+        <p class="muted" id="setFundNote">写进总览 K 列，只影响总资产，不影响现金。</p>
+      </div>
+
+      <div class="set-block">
+        <label>手机访问</label>
+        <div id="lanList" class="lanlist"></div>
+        <div class="inline">
+          <button class="btn" id="btnTunnel">开启外网隧道</button>
+          <span class="muted" id="tunnelMsg"></span>
+        </div>
+        <p class="muted">同一 WiFi 用上面的地址即可。外网隧道会给一个临时公网地址，用完请关掉。</p>
+      </div>
+
+      <div class="set-block">
+        <label>备份</label>
+        <div id="backupList" class="backups"></div>
+      </div>
+
+      <div class="set-block">
+        <span class="muted" id="metaLine"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="fundSheet" class="drawer sheet" hidden>
+  <div class="drawer-card sheet-card">
+    <div class="card-hd"><span>基金市值</span><button class="link" id="fsClose">关闭</button></div>
+    <p class="muted">收盘后想起来填一次就行。它只影响总资产，不动现金。</p>
+    <label class="fl">现在值多少<input id="fsValue" inputmode="decimal" placeholder="如 1675.47"></label>
+    <div class="fs-quick">
+      <button class="chipx" id="fsZero">已经赎回，填 0</button>
+      <button class="chipx" id="fsSame">沿用上次的数</button>
+    </div>
+    <p class="muted" id="fsNote"></p>
+    <button class="primary" id="fsOk">保存</button>
+  </div>
+</div>
+
+<div id="incomeSheet" class="drawer sheet" hidden>
+  <div class="drawer-card sheet-card">
+    <div class="card-hd"><span>收入计划</span><button class="link" id="isClose">关闭</button></div>
+    <p class="muted">「每月几号」是固定收入，每个月都算；填具体日期就只算那一次。只算还没到账的那部分。</p>
+    <div id="isList" class="inclist"></div>
+
+    <div class="inc-add">
+      <label class="fl">名称<input id="isName" maxlength="16" placeholder="生活费 / 工资 / 报销"></label>
+      <div class="fl2">
+        <label class="fl">金额<input id="isAmount" inputmode="decimal" placeholder="2100"></label>
+        <label class="fl">每月几号<input id="isDay" inputmode="numeric" maxlength="2" placeholder="1"></label>
+      </div>
+      <label class="fl">或者只算一次<input type="date" id="isDate"></label>
+      <button class="primary" id="isAdd">加一条</button>
+    </div>
+
+    <div class="inc-manual">
+      <label class="fl">本月合计还能到账（手填会盖过上面的计算）</label>
+      <div class="inline">
+        <input id="isManual" inputmode="decimal" placeholder="留空 = 按上面自动算">
+        <button class="btn" id="isManualOk">确定</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="poolSheet" class="drawer sheet" hidden>
+  <div class="drawer-card sheet-card">
+    <div class="card-hd"><span id="psTitle">新活动</span><button class="link" id="psClose">关闭</button></div>
+
+    <label class="fl">名称<input id="psName" placeholder="比如 12/10 出去玩" maxlength="20"></label>
+
+    <div class="fl2">
+      <label class="fl">金额<input id="psAmount" inputmode="decimal" placeholder="1000"></label>
+      <label class="fl" id="psPriBox">优先级<input id="psPri" inputmode="numeric" placeholder="1"></label>
+    </div>
+    <p class="muted" id="psRef" hidden></p>
+
+    <div class="fl2" id="psDateRow">
+      <label class="fl">日期<input type="date" id="psDate"></label>
+      <label class="chk"><input type="checkbox" id="psApprox">只是大概</label>
+    </div>
+
+    <label class="fl" id="psDayRow" hidden>每月几号扣<input id="psDay" inputmode="numeric" placeholder="20" maxlength="2"></label>
+
+    <label class="fl">存在哪<select id="psStore"></select></label>
+    <label class="fl">备注<input id="psNote" maxlength="40" placeholder="可不填"></label>
+
+    <button class="primary" id="psOk">保存</button>
+    <button class="link danger" id="psDel" hidden>删除这个钱包</button>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="/s/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>老实记账很枯燥吧 · 使用说明书</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:0 18px 72px;background:#faf8f6;color:#2b2724;
+  font:15.5px/1.8 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-text-size-adjust:100%}
+.wrap{max-width:760px;margin:0 auto}
+header{padding:40px 0 26px;border-bottom:1px solid #e8e2dc;margin-bottom:8px}
+h1{font-size:27px;margin:0 0 8px;letter-spacing:-.5px}
+.tagline{color:#8a8179;font-size:13.5px;line-height:1.7}
+.meta{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-size:11.5px;color:#8a8179;background:#fff;border:1px solid #ebe5df;
+  border-radius:99px;padding:3px 11px}
+h2{font-size:19px;margin:44px 0 6px;letter-spacing:-.3px;
+  padding-bottom:9px;border-bottom:2px solid #f0eae3}
+h2 .n{display:inline-block;width:23px;height:23px;line-height:23px;text-align:center;
+  background:#c2410c;color:#fff;border-radius:7px;font-size:12.5px;margin-right:9px;
+  vertical-align:2px;font-weight:600}
+h3{font-size:15px;margin:24px 0 6px;color:#9a3412}
+p{margin:9px 0}
+ul,ol{margin:9px 0;padding-left:22px}
+li{margin:5px 0}
+code{background:#f1ece7;padding:1.5px 6px;border-radius:4px;font-size:13px;
+  font-family:ui-monospace,Menlo,monospace;color:#7c2d12}
+.box{background:#fff;border:1px solid #ebe5df;border-radius:13px;
+  padding:15px 18px;margin:14px 0}
+.box.tip{background:#fff7ed;border-color:#fed7aa}
+.box.warn{background:#fef2f2;border-color:#fecaca}
+.box .h{font-size:12.5px;font-weight:600;color:#9a3412;margin-bottom:6px;letter-spacing:.3px}
+.box.warn .h{color:#b91c1c}
+.steps{counter-reset:s;list-style:none;padding:0;margin:12px 0}
+.steps li{counter-increment:s;position:relative;padding-left:38px;margin:11px 0;line-height:1.7}
+.steps li::before{content:counter(s);position:absolute;left:0;top:2px;
+  width:25px;height:25px;line-height:25px;text-align:center;border-radius:8px;
+  background:#f1ece7;color:#9a3412;font-size:12.5px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff;
+  border:1px solid #ebe5df;border-radius:12px;overflow:hidden;margin:13px 0}
+th{text-align:left;font-size:12px;color:#8a8179;font-weight:500;
+  padding:9px 12px;background:#f6f2ee;border-bottom:1px solid #ebe5df}
+td{padding:9px 12px;border-bottom:1px solid #f2ede8;vertical-align:top}
+tr:last-child td{border-bottom:none}
+td:first-child{white-space:nowrap;font-weight:500}
+.kv{display:flex;gap:10px;font-size:13.5px;padding:7px 0;border-bottom:1px dashed #f0eae3}
+.kv:last-child{border-bottom:none}
+.kv b{flex:none;width:96px;color:#9a3412;font-weight:600}
+.kv span{color:#4a443e;line-height:1.65}
+.qa{margin:14px 0;padding-left:0}
+.qa dt{font-weight:600;font-size:14px;margin-top:16px;color:#2b2724}
+.qa dd{margin:4px 0 0;color:#5a534c;font-size:14px;line-height:1.75}
+.nav{position:sticky;top:0;background:rgba(250,248,246,.94);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  margin:0 -18px 0;padding:9px 18px;border-bottom:1px solid #f0eae3;z-index:9}
+.nav a{display:inline-block;font-size:12px;color:#8a8179;text-decoration:none;
+  padding:3px 9px;border-radius:6px;margin:2px 1px}
+.nav a:active{background:#f1ece7}
+@media (max-width:520px){
+  .kv{flex-direction:column;gap:1px}
+  .kv b{width:auto}
+}
+footer{margin-top:52px;padding-top:20px;border-top:1px solid #e8e2dc;
+  color:#a89f96;font-size:12px;text-align:center;line-height:1.9}
+</style></head><body><div class="wrap">
+
+<header>
+  <h1>老实记账很枯燥吧</h1>
+  <div class="tagline">一份写给自己的使用说明。<br>
+    不联网、不注册、没有账号 —— 所有数据只在这台手机上。</div>
+  <div class="meta">
+    <span class="pill">当前版本 v1.3.0</span>
+    <span class="pill">内容包 v1.3.6</span>
+    <span class="pill">数据存本地</span>
+  </div>
+</header>
+
+<div class="nav">
+  <a href="#s1">快速开始</a><a href="#s2">四个页面</a><a href="#s3">记一笔</a>
+  <a href="#s4">自动记账</a><a href="#s5">预算</a><a href="#s6">债务</a>
+  <a href="#s7">图表</a><a href="#s8">炒股模式</a><a href="#s9">设置</a>
+  <a href="#s10">数据安全</a><a href="#s11">常见问题</a>
+</div>
+
+<h2 id="s1"><span class="n">1</span>三分钟上手</h2>
+
+<p>第一次打开会走一个 5 步的引导，问三件事：<b>现在手上有多少钱</b>、<b>每月会进什么</b>、<b>每月固定要掏什么</b>。填完就能开始记账了。</p>
+
+<ol class="steps">
+  <li><b>起点</b> —— 今天现金多少、基金理财多少。这是所有数字的起点，之后每笔都在这上面加减。</li>
+  <li><b>收入</b> —— 每月几号会进什么钱（生活费、工资、饭补）。没到账的会显示成「还会进账」。</li>
+  <li><b>固定支出</b> —— 房租、话费这类每月必掏的。可以设成「自动」（跟账本某个分类走）或「手动」（自己点扣款）。</li>
+  <li><b>怎么记账</b> —— 三个动作：输金额 → 选分类 → 点「记一笔」。</li>
+  <li><b>完成</b></li>
+</ol>
+
+<div class="box tip">
+  <div class="h">填错了不用从头来</div>
+  设置 →「起点」随时能改，改完整条现金曲线会跟着平移，历史记录不受影响。
+</div>
+
+<h2 id="s2"><span class="n">2</span>四个页面</h2>
+
+<table>
+<thead><tr><th>页面</th><th>干什么</th></tr></thead>
+<tbody>
+<tr><td>记账</td><td>顶部是现金和净资产，下面是记一笔的键盘，再往下是明细（按天分组）</td></tr>
+<tr><td>图表</td><td>18 张图，看钱是怎么花掉的。点标题展开，点「排序」调顺序</td></tr>
+<tr><td>预算</td><td>固定支出、活动钱包、收入计划。算「这个月还能自由花多少」</td></tr>
+<tr><td>设置</td><td>起点、基金、显示模式、自动记账、日志、导入导出</td></tr>
+</tbody></table>
+
+<div class="box">
+  <div class="h">顶部两个数字什么时候变</div>
+  <b>现金</b> 和 <b>净资产</b> 标着「最新月份」—— 它们取的是<b>今天</b>的状态，
+  不随你切月份而变。切到 8 月，明细和图表会变，但这两个数不动。
+</div>
+
+<h2 id="s3"><span class="n">3</span>记一笔</h2>
+
+<h3>基本三步</h3>
+<p>输金额 → 点分类 → 点「记一笔」。余额当天就变，不用保存。</p>
+
+<h3>分类</h3>
+<p>默认有：吃喝、玩乐、交通、房租水电、创作、其他，加上三个特殊的：<b>退款</b>、<b>还欠款</b>、<b>收入</b>。点末尾的「＋ 分类」可以自己加。</p>
+
+<h3>付款方式</h3>
+<div class="kv"><b>银行卡 · 微信 · 支付宝</b><span>正常扣现金</span></div>
+<div class="kv"><b>花呗</b><span><b>不扣现金</b>，只记欠款；会让你定每月几号还，明细里写「12-25 前还」，过期变红</span></div>
+
+<div class="box tip">
+  <div class="h">为什么花呗不扣现金</div>
+  用花呗买东西，钱没从你手上出去，但<b>你确实变穷了</b>（欠了钱）。
+  所以净资产当场下降，现金不动。还款时反过来：现金减少、欠款清零，净资产不变。
+</div>
+
+<h3>退款</h3>
+<p>钱回来了，但不是收入 —— 是<b>之前花出去的钱回来了</b>。选「退款」，可以指向原来那笔支出，
+这笔就冲减那一笔的分类，不算进收入。</p>
+
+<h3>算到哪个活动</h3>
+<p>如果这笔钱是为某件事花的（滑雪、旅行、搬家），归属到对应的活动钱包，
+它就会从那个钱包的余额里扣，而不是算进日常。</p>
+
+<h2 id="s4"><span class="n">4</span>自动记账</h2>
+
+<p>设置 →「自动记账」，开启后读通知栏：银行短信弹出来的通知、银行 App 的到账提醒、
+微信支付的订单通知，都会被认出来，放进顶部的「待确认」。</p>
+
+<p>认出什么：<b>金额、卡号尾号、收支方向、余额、来源</b>（微信 / 支付宝 / 哪家银行）。</p>
+
+<h3>在待确认里能做什么</h3>
+<div class="kv"><b>改备注</b><span>直接写商户名，比如「瑞幸咖啡」</span></div>
+<div class="kv"><b>改付款方式</b><span>按来源自动选好，点一下就能改</span></div>
+<div class="kv"><b>选分类</b><span>点分类就入账</span></div>
+<div class="kv"><b>还欠款</b><span>如果这笔其实是还花呗/还借款，点它，不进支出</span></div>
+<div class="kv"><b>不算</b><span>不是账，直接丢掉</span></div>
+
+<div class="box warn">
+  <div class="h">哪些自动记不到</div>
+  <b>微信内部转账、红包、零钱支付</b> —— 微信不弹系统通知，读不到。<br>
+  <b>支付宝余额、花呗</b> —— 不走银行卡，没有短信。
+  <br>这些只能手动记。
+</div>
+
+<div class="box">
+  <div class="h">同一笔会不会记两次</div>
+  不会。系统按「日期 + 卡号 + 金额 + 方向」判重，5 分钟内的算同一笔，
+  并保留信息更全的那条（短信比通知完整）。
+</div>
+
+<h2 id="s5"><span class="n">5</span>预算</h2>
+
+<h3>固定支出</h3>
+<div class="kv"><b>自动</b><span>跟账本里某个分类走。比如「吃饭和生活」盯着「吃喝」分类，你记多少它算多少</span></div>
+<div class="kv"><b>手动</b><span>自己点「记扣款」。房租这类一次性走大额的适合手动</span></div>
+
+<h3>活动钱包</h3>
+<p>为某件事单独存钱。可以设「预算范围」（至少花多少 – 最多花多少），
+边存边花，卡片上显示余额条。</p>
+<p>每个活动有个开关：<b>这笔钱要不要从现金里划走</b>。</p>
+<div class="kv"><b>分开算</b><span>顶部现金只显示扣掉这个钱包余额之后的部分。钱还在账上，只是不能随便花</span></div>
+<div class="kv"><b>还在一起</b><span>只是个预算标记，钱还算在可用现金里</span></div>
+
+<div class="box tip">
+  <div class="h">扣的是余额，不是已存</div>
+  存 800 花掉 300 之后，锁定的只有剩下的 500。
+  花掉的那 300 已经是真实流出了，再扣一遍就重复了。
+</div>
+
+<h3>收入计划</h3>
+<p>按日期排的收入。可以手动点「确认到账」，也可以设成「自动监听」——
+备注里包含某个关键词，就自动算到账。</p>
+
+<h3>可分配额</h3>
+<p>公式是：<code>可用 − 本月已锁定 = 能自由花</code>。
+「已锁定」只算<b>这个月就要掏</b>的钱，未来的活动不提前占现金。</p>
+
+<h2 id="s6"><span class="n">6</span>债务</h2>
+
+<div class="kv"><b>借入 / 借出</b><span>一条实体，有金额、已还、约定日期。还款时记一笔流水，进现金但不进支出</span></div>
+<div class="kv"><b>花呗</b><span>不建实体，就是一笔记一笔带还款日的消费。预算页不出现，去明细里看</span></div>
+
+<p>还款统一走「还欠款」—— 记账页选这个分类、或者待确认里点「还欠款」，都能选还哪一笔。
+<b>动现金、减欠款、不进支出</b>。</p>
+
+<div class="box">
+  <div class="h">净资产怎么算</div>
+  <code>总现金 + 基金 − 花呗欠款 − 我欠别人的 + 别人欠我的</code><br>
+  注意用的是「总现金」，不是「可用现金」—— 锁在活动里的钱还是你的。
+</div>
+
+<h2 id="s7"><span class="n">7</span>图表</h2>
+
+<p>18 张，全部手绘（Canvas），不依赖任何图表库。点标题展开，点「排序」可以拖动调整顺序。</p>
+
+<div class="kv"><b>本月每日支出</b><span>每天的柱子，超过 300 变红提醒，超过 500 封顶并标真实值</span></div>
+<div class="kv"><b>本月的 K 线</b><span>把每天的收支变化画成蜡烛，能看出钱是怎么一点点没的</span></div>
+<div class="kv"><b>财务状态</b><span>现金、欠款、净资产三条线</span></div>
+<div class="kv"><b>其他</b><span>月度收支、累计结余、本月日历、分类趋势、单笔金额分布、全年日历、周几花得多、跟上个月比、日常vs非日常、哪一类哪个月爆了、每一笔长什么样、越花越快还是越慢、买得更多还是更贵、靠大额撑还是靠日常堆、哪个月周末最疯</span></div>
+
+<h3>K 线的播放按钮</h3>
+<p>「本月的 K 线」卡片右上角有个 <b>▶</b>。点下去，按<b>每笔记录的时间顺序</b>一笔一笔重新画出来，
+能看清钱是从哪一天、哪一笔开始没的。</p>
+<p>播放速度和循环开关在「设置 → 背景与播放」里。</p>
+
+<h2 id="s8"><span class="n">8</span>炒股模式（伪）</h2>
+
+<p>设置 →「显示模式」→ 炒股模式。只是换个看法，<b>数据、口径、统计方式一点没变</b>。</p>
+
+<table>
+<thead><tr><th></th><th>普通</th><th>炒股</th></tr></thead>
+<tbody>
+<tr><td>首页</td><td>记账</td><td>行情（图表）</td></tr>
+<tr><td>第一屏</td><td>记账键盘</td><td>K 线 + 资产状况，进页面自动播一遍</td></tr>
+<tr><td>底部顺序</td><td>记账 · 图表 · 预算 · 设置</td><td>图表 · 记账 · 预算 · 设置</td></tr>
+<tr><td>背景</td><td>无</td><td>一张图做水印</td></tr>
+</tbody></table>
+
+<p>第一次进去会弹一份看图说明，教你怎么读 K 线。看过就不再弹。</p>
+
+<h3>背景图</h3>
+<p>设置 →「背景与播放」，上半屏能实时看效果，下半屏拖滑块：</p>
+<div class="kv"><b>大小</b><span>图占屏幕宽度的百分比</span></div>
+<div class="kv"><b>左右 / 上下</b><span>锚点位置，100% 是贴边</span></div>
+<div class="kv"><b>透明</b><span>建议 15–30%。再高就开始影响看数了</span></div>
+<div class="kv"><b>自己选</b><span>从相册选图，只存在这台手机上，不上传任何服务器</span></div>
+<p>面板右上角有「收起看效果」—— 收起来只留一条标题栏，整屏露出背景。</p>
+
+<h2 id="s9"><span class="n">9</span>设置逐项</h2>
+
+<div class="kv"><b>基金市值</b><span>随时改。改了净资产和财务状态图会跟着变</span></div>
+<div class="kv"><b>起点</b><span>初始现金和基金。改完整条曲线平移</span></div>
+<div class="kv"><b>初始化设置</b><span>重新走一遍 5 步引导</span></div>
+<div class="kv"><b>背景与播放</b><span>播放速度、循环、背景图大小位置透明度</span></div>
+<div class="kv"><b>显示模式</b><span>普通 / 炒股模式</span></div>
+<div class="kv"><b>日志</b><span>App 每次启动记一行，闪退记完整堆栈。能看、能分享、能清空</span></div>
+<div class="kv"><b>自动记账</b><span>读通知栏，带诊断面板</span></div>
+<div class="kv"><b>版本与更新</b><span>App 版本和内容版本分开显示，见下面的说明</span></div>
+<div class="kv"><b>预算用词</b><span>通俗（手上有 / 能自由花）/ 专业（可用 / 可分配）</span></div>
+
+<h2 id="s10"><span class="n">10</span>数据安全</h2>
+
+<div class="box warn">
+  <div class="h">数据只在浏览器/App 本地</div>
+  存在手机的 IndexedDB 里。不联网、没有账号、没有云同步。
+  <b>卸载 App 或清除数据 = 全部消失，且无法找回。</b>
+  所以下面三个导出要会用。
+</div>
+
+<div class="kv"><b>导出同步包</b><span>JSON 格式，用来跟另一台设备合并。按 id 和更新时间合并，删除是墓碑</span></div>
+<div class="kv"><b>导入同步包</b><span>选文件 → 预览会加多少条、覆盖多少条 → 确认才写入</span></div>
+<div class="kv"><b>导出 CSV</b><span>明细表，可以用 Excel 打开</span></div>
+<div class="kv"><b>导出完整备份</b><span>全部内容（记录、预算、基金、债务），换手机或重装前必须做</span></div>
+
+<p><b>建议</b>：每月记完账导一次完整备份，扔到网盘或发给自己。</p>
+
+<h2 id="s11"><span class="n">11</span>常见问题</h2>
+
+<dl class="qa">
+<dt>切了月份，现金没变，是不是错了？</dt>
+<dd>没错。现金和净资产标着「最新月份」，取的是<b>今天</b>的状态。
+切月份只影响明细和图表。</dd>
+
+<dt>自动记账读不到银行短信</dt>
+<dd>先看「自动记账 → 诊断」。常见原因：
+① 系统里没给「通知使用权」；
+② 小米权限里的「通知类短信」没开（这个会影响短信库完整度）；
+③ 这条短信根本没弹过通知。</dd>
+
+<dt>花呗消费之后现金没少</dt>
+<dd>设计如此。花呗不动现金、只记欠款，净资产当场跌。
+还款时现金才减少、欠款清零、净资产不变。</dd>
+
+<dt>活动钱包花了钱，可用现金反而没变</dt>
+<dd>因为花的是锁定那部分。锁定金额也跟着减少，所以可用额度不变。</dd>
+
+<dt>热更新和装新版有什么区别</dt>
+<dd>热更新只换网页那一层，几秒钟，不用重装；装新版是 APK 换了，
+只有改图标、加权限这类原生改动才需要。
+版本面板里「App」和「内容」两个数字分开显示，内容更新走热更。</dd>
+
+<dt>App 闪退了怎么办</dt>
+<dd>设置 →「日志」，能看到崩溃的完整堆栈，可以分享出来。</dd>
+
+<dt>换手机怎么搬</dt>
+<dd>旧机「导出完整备份」→ 传到新机 → 新机装 App → 设置里「导入同步包」→ 选那个文件。</dd>
+</dl>
+
+<footer>
+  老实记账很枯燥吧 · v1.3.0 · 内容包 v1.3.6<br>
+  说明书生成于 2026-12-04 · 数据不上云，说明书也不上云
+</footer>
+
+</div></body></html>

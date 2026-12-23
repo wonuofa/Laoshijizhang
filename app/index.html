@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0c0e" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>老实记账很枯燥吧</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app-bg" id="appBg" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand" id="brand">记账</div>
+    <div class="month">
+      <button id="mPrev" aria-label="上个月">‹</button>
+      <span id="mLabel">—</span>
+      <button id="mNext" aria-label="下个月">›</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="kpis">
+    <button class="kpi" id="kpiCash">
+      <div class="lb">现金<span class="lb-note">最新月份</span></div>
+      <div class="num" id="vCash">—</div>
+      <div class="sub" id="sCash">&nbsp;</div>
+    </button>
+    <button class="kpi" id="kpiTotal">
+      <div class="lb">净资产<span class="lb-note">最新月份</span> <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+      <div class="num" id="vTotal">—</div>
+      <div class="sub" id="sTotal">&nbsp;</div>
+    </button>
+  </div>
+
+  <!-- ============ 记账 ============ -->
+  <section id="view-ledger">
+    <div class="sms-banner" id="smsBanner" hidden>
+      <span id="smsBannerTxt"></span>
+      <button class="mini pri" id="smsOpen">去看</button>
+    </div>
+    <div class="card">
+      <div class="card-b">
+        <div class="amount-row">
+          <span class="cur">¥</span>
+          <input id="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
+          <div class="signs">
+            <button id="signOut" aria-pressed="true" title="支出">−</button>
+            <button id="signIn" aria-pressed="false" title="收入">+</button>
+          </div>
+        </div>
+        <div class="chips" id="chips"></div>
+        <div class="pool-row" id="payRow">
+          <span class="pool-lb">用</span>
+          <div class="chips" id="payChips"></div>
+        </div>
+        <div class="pool-row" id="creditRow" hidden>
+          <span class="pool-lb">还款日</span>
+          <div class="chips" id="creditChips"></div>
+        </div>
+        <div class="pool-row" id="repayRow" hidden>
+          <span class="pool-lb">还的是</span>
+          <div class="chips" id="repayChips"></div>
+        </div>
+        <div class="pool-row" id="refundRow" hidden>
+          <span class="pool-lb">退的是</span>
+          <div class="chips" id="refundChips"></div>
+        </div>
+        <div class="pool-row" id="poolRow" hidden>
+          <span class="pool-lb">算到</span>
+          <div class="chips" id="poolChips"></div>
+        </div>
+        <div class="pool-row date-row">
+          <span class="pool-lb">日期</span>
+          <span class="date-wrap">
+            <span class="chip date-chip" id="dateChip">
+              <svg class="ico-cal" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                <rect x="2.2" y="3.2" width="11.6" height="10.6" rx="2"/>
+                <path d="M2.2 6.6h11.6M5.6 1.9v2.4M10.4 1.9v2.4"/>
+              </svg>
+              <span id="dateTxt">今天</span>
+            </span>
+            <input id="inDate" type="date" aria-label="记账日期">
+          </span>
+        </div>
+        <div class="note-row"><input id="note" type="text" autocomplete="off" placeholder="备注（可不填）" enterkeyhint="done"></div>
+        <button class="btn" id="btnAdd">记一笔</button>
+        <button class="btn ghost" id="btnDebtQuick" style="margin-top:9px">借钱 / 还钱</button>
+      </div>
+    </div>
+    <div id="dayList"></div>
+  </section>
+
+  <!-- ============ 图表 ============ -->
+  <section id="view-charts" hidden>
+    <div id="stockTop" hidden>
+      <div class="st-head">
+        <span class="st-name" id="stName">本月净值</span>
+        <span class="st-val" id="stVal">—</span>
+        <button class="mini" id="btnStPlay">▶ 播放</button>
+      </div>
+      <canvas id="cKlineBig" height="210"></canvas>
+      <div class="kl-talk" id="stTalk"></div>
+      <div class="st-sec">
+        <span class="st-name">资产状况<i style="font-style:normal;color:var(--txt3);font-size:11px;margin-left:4px">本月</i></span>
+        <span class="st-val" id="stNet">—</span>
+      </div>
+      <canvas id="cCashBig" height="160"></canvas>
+    </div>
+    <div class="charts-bar">
+      <span id="chartsHint">点标题展开，点「排序」调顺序</span>
+      <button class="mini" id="btnArrange">排序</button>
+    </div>
+    <div class="chart-group" data-group="top4">
+      <div class="chart-group-h">常用</div>
+      <div class="chart-group-b"></div>
+    </div>
+    <div class="chart-group" data-group="now">
+      <div class="chart-group-h">现在</div>
+      <div class="chart-group-b"></div>
+    </div>
+    <div class="chart-group" data-group="struct">
+      <div class="chart-group-h">看结构</div>
+      <div class="chart-group-b"></div>
+    </div>
+    <div class="chart-group" data-group="long">
+      <div class="chart-group-h">看长期</div>
+      <div class="chart-group-b"></div>
+    </div>
+    <div id="chartPool" hidden>
+    <div class="card fold" data-fold="cash">
+      <div class="card-h"><h2>财务状态</h2><span class="r" id="chCashNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="fin-row" id="finBox"></div>
+        <div class="chart-wrap"><canvas id="cCash" height="178"></canvas></div>
+        <div class="legend">
+          <i style="color:var(--accent)">净资产</i>
+          <i style="color:#2563eb">现金</i>
+          <i style="color:var(--red)">欠款</i>
+          <i style="color:#94a3b8">应收</i>
+        </div>
+      </div>
+    </div>
+    <div class="card fold" data-fold="day">
+      <div class="card-h"><h2>本月每日支出</h2><span class="r" id="chDayNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cDay" height="168"></canvas></div>
+        <div class="legend"><i style="color:var(--accent)">支出</i><i style="color:var(--red)">超 300</i></div>
+      </div>
+    </div>
+    <div class="card fold closed" data-fold="cat">
+      <div class="card-h"><h2>本月分类</h2><span class="r" id="chCatNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="catBars"></div>
+    </div>
+
+    <div class="sec-t">看得久一点</div>
+
+    <div class="card fold" data-fold="mv">
+      <div class="card-h"><h2>月度收支</h2><span class="r" id="chMvNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cMv" height="196"></canvas></div>
+        <div class="legend"><i style="color:var(--accent)">收入</i><i style="color:var(--red)">支出</i><span>柱顶是当月净额，带 * 的是本月还没走完</span></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="cum">
+      <div class="card-h"><h2>累计结余</h2><span class="r" id="chCumNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cCum" height="186"></canvas></div>
+        <div class="legend"><i style="color:var(--blue)">净值</i><span id="cumSub"></span></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="heat">
+      <div class="card-h"><h2>本月日历</h2><span class="r" id="chHeatNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cHeat" height="212"></canvas></div>
+        <div class="legend"><i>越深花得越多</i><i style="color:var(--red)">单日超 500</i></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="stack">
+      <div class="card-h"><h2>分类趋势</h2><span class="r" id="chStackNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cStack" height="186"></canvas></div>
+        <div class="legend" id="stkLegend" style="gap:10px"></div>
+      </div>
+    </div>
+
+    <div class="card fold" data-fold="ev">
+      <div class="card-h"><h2>活动花掉了多少</h2><span class="r" id="chEvNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="evRank"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="hist">
+      <div class="card-h"><h2>单笔金额分布</h2><span class="r" id="chHistNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cHist" height="180"></canvas></div>
+        <div class="legend"><span>柱高是笔数</span><span id="histSub"></span></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="year">
+      <div class="card-h"><h2>全年日历</h2><span class="r" id="chYearNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cYear" height="122"></canvas></div>
+        <div class="legend"><span>越深花得越多</span><i style="color:var(--red)">单日超 500</i></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="week">
+      <div class="card-h"><h2>周几花得多</h2><span class="r" id="chWeekNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cWeek" height="170"></canvas></div>
+        <div class="legend"><span>虚线是每天平均值</span><i style="color:var(--amber)">比平均高 25% 以上</i></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="kline">
+      <div class="card-h"><h2>本月的 K 线</h2><span class="r" id="chKlNote"></span>
+        <button class="mini kl-play" id="btnKlPlay" aria-label="播放">▶</button><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cKl" height="200"></canvas></div>
+        <div class="legend"><i style="color:var(--accent)">这天净流入（收 &gt; 开）</i><i style="color:var(--red)">这天净流出</i></div>
+        <div class="legend" style="padding-top:2px;line-height:1.7"><span>每根是一天：实体从「昨天收盘」画到「今天收盘」，上下影线是当天过程的最高最低。0 = 月初。</span></div>
+        <div class="kl-talk" id="klTalk"></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="top">
+      <div class="card-h"><h2>本月最大五笔</h2><span class="r" id="chTopNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="topList"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="cmp">
+      <div class="card-h"><h2>这个月跟上个月比</h2><span class="r" id="chCmpNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cCmp" height="186"></canvas></div>
+        <div class="legend"><i style="color:var(--accent)">本月</i><i style="color:#94a3b8">上月同期</i></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="note">
+      <div class="card-h"><h2>钱都给了谁</h2><span class="r" id="chNoteNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="noteRank"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="dv">
+      <div class="card-h"><h2>日常 vs 非日常</h2><span class="r" id="chDvNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cDv" height="184"></canvas></div>
+        <div class="legend"><i style="color:var(--accent)">日常（吃喝 · 交通 · 水电 · 话费）</i><i style="color:#d97706">其余全算非日常</i></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="days">
+      <div class="card-h"><h2>哪天花得最狠</h2><span class="r" id="chDaysNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="topDays"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="streak">
+      <div class="card-h"><h2>没花钱的日子</h2><span class="r" id="chStreakNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="streakBox"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="hsr">
+      <div class="card-h"><h2>这笔钱够坐多远</h2><span class="r" id="chHsrNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="hsrBox"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="runway">
+      <div class="card-h"><h2>还能撑几天</h2><span class="r" id="chRunNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="runBox"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="income">
+      <div class="card-h"><h2>钱从哪来</h2><span class="r" id="chIncNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="incBox"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="matrix">
+      <div class="card-h"><h2>哪一类哪个月爆了</h2><span class="r" id="chMxNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cMx" height="200"></canvas></div>
+        <div class="legend"><span>越深花得越多；单格超过 1,000 才写数字</span></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="scatter">
+      <div class="card-h"><h2>每一笔长什么样</h2><span class="r" id="chScNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cDot" height="196"></canvas></div>
+        <div class="legend"><i style="color:var(--accent)">单笔</i><i style="color:var(--red)">1,000 以上</i><span>纵轴是对数刻度</span></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="ma">
+      <div class="card-h"><h2>越花越快还是越花越慢</h2><span class="r" id="chMaNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cMa" height="180"></canvas></div>
+        <div class="legend"><i style="color:var(--accent)">最近 30 天的日均支出</i></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="vol">
+      <div class="card-h"><h2>哪些能砍，哪些砍不动</h2><span class="r" id="chVolNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="volBox"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="median">
+      <div class="card-h"><h2>买得更多还是更贵</h2><span class="r" id="chMdNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cMd" height="180"></canvas></div>
+        <div class="legend"><i style="color:var(--accent)">笔数（左轴）</i><i style="color:var(--amber)">单笔中位数（右轴）</i></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="big">
+      <div class="card-h"><h2>靠大额撑还是靠日常堆</h2><span class="r" id="chBgNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cBig" height="180"></canvas></div>
+        <div class="legend"><span>单笔 500 以上占当月支出的比例，过半标红</span></div>
+      </div>
+    </div>
+
+    <div class="card fold closed" data-fold="reserve">
+      <div class="card-h"><h2>应急的钱</h2><span class="r" id="chRsNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="rsBox"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="lag">
+      <div class="card-h"><h2>到账后几天开始花</h2><span class="r" id="chLgNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="lgBox"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="half">
+      <div class="card-h"><h2>几号花掉一半</h2><span class="r" id="chHfNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="hfBox"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="evday">
+      <div class="card-h"><h2>哪次出门最贵</h2><span class="r" id="chEdNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="edBox"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="count">
+      <div class="card-h"><h2>我总在重复买什么</h2><span class="r" id="chCtNote"></span><span class="cv">›</span></div>
+      <div class="card-b" id="ctBox"></div>
+    </div>
+
+    <div class="card fold closed" data-fold="wmonth">
+      <div class="card-h"><h2>哪个月周末最疯</h2><span class="r" id="chWmNote"></span><span class="cv">›</span></div>
+      <div class="card-b">
+        <div class="chart-wrap"><canvas id="cWm" height="196"></canvas></div>
+        <div class="legend"><span>格子是那个月那个周几的日均支出</span></div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ============ 预算 ============ -->
+  <section id="view-budget" hidden>
+    <div class="card">
+      <div class="bg-nums" id="bgNums"></div>
+      <div class="bg-eq" id="bgEq"></div>
+      <div id="bgAllPlan" style="font-size:11.5px;color:var(--txt3);padding:10px 14px 12px;line-height:1.6"></div>
+      <div id="bgEvLock" hidden style="font-size:11.5px;color:var(--txt3);padding:0 14px 12px;line-height:1.6;margin-top:-6px"></div>
+    </div>
+
+    <div class="sec-t">债务 <span id="bgDebtNote" style="font-weight:400"></span></div>
+    <div class="card"><div class="plist" id="bgDebts"></div></div>
+    <div style="padding:0 2px"><button class="btn ghost" id="btnAddDebt">＋ 记一笔借入 / 借出</button></div>
+
+    <div class="sec-t">固定支出</div>
+    <div class="card"><div class="plist" id="bgFixed"></div></div>
+    <div style="padding:0 2px"><button class="btn ghost" id="btnAddFixed">＋ 添加固定支出</button></div>
+
+    <div class="sec-t">活动钱包</div>
+    <div class="card"><div class="plist" id="bgEvents"></div></div>
+    <div style="padding:0 2px"><button class="btn ghost" id="btnAddEvent">＋ 添加活动</button></div>
+
+    <div class="sec-t">收入计划</div>
+    <div class="card"><div class="plist" id="bgIncome"></div></div>
+    <div style="padding:0 2px"><button class="btn ghost" id="btnAddIncome">＋ 添加收入</button></div>
+
+  </section>
+
+  <!-- ============ 设置 ============ -->
+  <section id="view-settings" hidden>
+    <div class="card">
+      <div class="srow" id="setFund">
+        <div class="l"><div class="t">基金市值</div><div class="d" id="setFundD">—</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setOpening">
+        <div class="l"><div class="t">起点</div><div class="d" id="setOpeningD">—</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setSetup">
+        <div class="l"><div class="t">初始化设置</div><div class="d">起点、每月固定收支，重新过一遍</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setLook">
+        <div class="l"><div class="t">背景与播放</div><div class="d" id="setLookD">速度 · 背景图 · 透明度</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setMode">
+        <div class="l"><div class="t">显示模式</div><div class="d" id="setModeD">普通</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setStat">
+        <div class="l"><div class="t">匿名统计</div><div class="d" id="setStatD">开</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setFeedback">
+        <div class="l"><div class="t">反馈问题</div><div class="d" id="setFbD">把日志发给我</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setLog">
+        <div class="l"><div class="t">日志</div><div class="d" id="setLogD">看崩溃记录</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setSms">
+        <div class="l"><div class="t">自动记账</div><div class="d" id="setSmsD">关</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setUpdate">
+        <div class="l"><div class="t">版本与更新</div><div class="d" id="setUpdateD">—</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setTerms">
+        <div class="l"><div class="t">预算用词</div><div class="d" id="setTermsD">通俗</div></div>
+        <span class="chev">›</span>
+      </div>
+    </div>
+
+    <div class="sec-t">这台设备</div>
+    <div class="card"><div class="plist" id="setThisDev"></div></div>
+
+    <div class="sec-t">数据</div>
+    <div class="card">
+      <div class="srow" id="setExportSync">
+        <div class="l"><div class="t">导出同步包</div><div class="d">发到微信/邮箱，给另一端导入</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setImport">
+        <div class="l"><div class="t">导入同步包</div><div class="d">按 id 合并，新的覆盖旧的，重复的不重复记</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setExportCsv">
+        <div class="l"><div class="t">导出 CSV</div><div class="d">Excel / WPS 双击直接打开，中文不乱码</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setExportAI">
+        <div class="l"><div class="t">导出给 AI 分析</div><div class="d">明细 + 预算 + 收入计划 + 债务，前面带口径说明</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setBackup">
+        <div class="l"><div class="t">导出完整备份</div><div class="d">含预算和设置，可用于换设备</div></div>
+        <span class="chev">›</span>
+      </div>
+    </div>
+
+    <div class="sec-t">统计</div>
+    <div class="card"><div class="plist" id="setStats"></div></div>
+
+    <div class="sec-t">危险</div>
+    <div class="card">
+      <div class="srow" id="setWipe">
+        <div class="l"><div class="t" style="color:var(--red)">清空本机数据</div><div class="d">只清这台设备，另一端不受影响</div></div>
+        <span class="chev">›</span>
+      </div>
+    </div>
+    <div style="text-align:center;color:var(--txt3);font-size:11px;padding:20px 0 8px" id="verLine"></div>
+  </section>
+
+</main>
+
+<nav class="nav" id="nav">
+  <button data-v="ledger" aria-current="true">
+    <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>记账
+  </button>
+  <button data-v="charts">
+    <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>图表
+  </button>
+  <button data-v="budget">
+    <svg viewBox="0 0 24 24"><path d="M3 7h18v12H3z"/><path d="M3 7l2-3h14l2 3"/><path d="M12 12v3"/></svg>预算
+  </button>
+  <button data-v="settings">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>设置
+  </button>
+</nav>
+
+<div id="toast"></div>
+
+<div id="setup" class="setup" hidden>
+  <div class="setup-head">
+    <div class="su-step" id="suStep"></div>
+    <button id="suSkip">跳过</button>
+  </div>
+  <div class="setup-body" id="suBody"></div>
+  <div class="setup-foot" id="suFoot"></div>
+</div>
+
+<div id="sheet" class="sheet" hidden><div class="sheet-in" id="sheetIn"></div></div>
+
+<script src="js/db.js"></script>
+<script src="js/store.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/anim.js"></script>
+<script src="js/ui.js"></script>
+<script>
+  /* 热更新插件要求：这一版必须尽快报到。
+     超时（默认 12 秒）没报到，插件会判定新包崩溃 —— 直接杀进程重启，
+     用户看到的就是「闪退」。所以放在所有业务脚本之前，立即调一次。 */
+  (function () {
+    function ready() {
+      try {
+        var C = window.Capacitor;
+        var U = C && C.Plugins && C.Plugins.CapacitorUpdater;
+        if (U && U.notifyAppReady) { U.notifyAppReady().catch(function () {}); return true; }
+      } catch (e) {}
+      return false;
+    }
+    if (!ready()) {
+      var n = 0;
+      var t = setInterval(function () {
+        if (ready() || ++n > 40) clearInterval(t);
+      }, 50);
+    }
+  })();
+</script>
+<script src="js/logs.js"></script>
+<script>Log.install();</script>
+<script src="js/version.js"></script>
+<script src="js/update.js"></script>
+<script src="js/sms.js"></script>
+<script src="js/setup.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
