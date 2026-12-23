@@ -5,8 +5,8 @@
 没有账号，没有云同步，没有广告，没有会员。数据存在手机的 IndexedDB 里，卸载就没了。
 
 > 公开源码里的个人标识换成了占位符：`YOUR_BUCKET`（对象存储桶）、`feedback@example.com`（反馈邮箱）、
-> `com.wonuofa.ledger`（Android 包名）。Releases 里的成品也是用这份源码打的脱敏版——
-> 不含作者邮箱、真实存储桶和个人更新源。自建/自己发版时把占位符换成你自己的即可。
+> `com.wonuofa.ledger`（Android 包名）。Releases 里的成品用这份脱敏源码打包（不含作者个人邮箱）；
+> 其中 APK 已接入作者的更新通道，能直接收到后续更新。自建/自己发版时把占位符换成你自己的即可。
 
 <!-- 截图：把图片放进 docs/ 后取消下面这行注释 -->
 <!-- ![界面](docs/preview.png) -->
@@ -45,8 +45,8 @@
 
 去 **[Releases](https://github.com/wonuofa/Laoshijizhang/releases/latest)** 下载：
 
-- **`Laoshijizhang-v1.3.6.apk`** —— 安卓安装包（App 1.3.6，内置内容 1.3.6.15；允许未知来源安装；脱敏版，不自动联网更新）
-- **`Laoshijizhang-single.html`** —— 单文件网页版（电脑/手机浏览器直接打开，不需要服务器；脱敏版）
+- **`Laoshijizhang-v1.3.6.apk`** —— 安卓安装包（App 1.3.6，内置内容 1.3.6.15；允许未知来源安装；已接入作者更新通道，可收热更/冷更）
+- **`Laoshijizhang-single.html`** —— 单文件网页版（电脑/手机浏览器直接打开，不需要服务器；无自动更新）
 
 ### 自己改、自己部署
 
@@ -105,7 +105,7 @@ const UPDATE_SRC = 'https://你的域名/release.json';
 
 以及 `app/js/app.js` 里的 `STAT_URL`（不想要统计就删掉那次调用）。
 
-占位地址拉不到清单，所以公开下载的脱敏版不会自动更新；你把地址改成自己的并发布新版后，旧版才会跟着热更新。
+Releases 里的公开 APK 已经指向作者的更新通道，所以能直接收到后续更新；自己从源码打的包默认是占位地址，改成自己的并发布新版后，旧版才会跟着热更新。
 
 ## 匿名统计
 
