@@ -1,4 +1,5 @@
 # 网页版
+> 直接下载成品（不自己构建）：[Releases](https://github.com/wonuofa/Laoshijizhang/releases/latest) —— `Laoshijizhang-single.html`（网页版）、`Laoshijizhang-v1.3.6.apk`（安卓）。
 
 同一份前端代码，两种打包方式。**不改代码，只换壳。**
 
