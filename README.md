@@ -5,7 +5,7 @@
 没有账号，没有云同步，没有广告，没有会员。数据存在手机的 IndexedDB 里，卸载就没了。
 
 > 公开源码里的个人标识换成了占位符：`YOUR_BUCKET`（对象存储桶）、`feedback@example.com`（反馈邮箱）、
-> `com.example.laoshijizhang`（Android 包名）。自建/自己发版时替换成你自己的即可。
+> `com.wonuofa.ledger`（Android 包名）。自建/自己发版时替换成你自己的即可。
 
 <!-- 截图：把图片放进 docs/ 后取消下面这行注释 -->
 <!-- ![界面](docs/preview.png) -->
@@ -40,16 +40,25 @@
 
 ## 快速开始
 
-**手机**：下载 Releases 里最新的 `.apk`，允许未知来源安装。
+### 直接拿来用（不用编译）
 
-**电脑**（本地服务，数据同样只在本机）：
+去 **[Releases](https://github.com/wonuofa/Laoshijizhang/releases/latest)** 下载：
+
+- **`Laoshijizhang-v1.3.6.apk`** —— 安卓安装包（App 1.3.6，内置内容 1.3.6.15；允许未知来源安装）
+- **`Laoshijizhang-single.html`** —— 单文件网页版（电脑/手机浏览器直接打开，不需要服务器）
+
+### 自己改、自己部署
+
+clone 本仓库（`master`）改源码。**里面把个人标识换成了占位符**：`YOUR_BUCKET`（对象存储桶）、
+`feedback@example.com`（反馈邮箱）、`com.wonuofa.ledger`（Android 包名）——部署前替换成你自己的。
+网页版说明与构建脚本在 `web` 分支。
+
+本地跑网页版（数据同样只在本机）：
 
 ```bash
 python app/serve.py 8890
 # 打开 http://127.0.0.1:8890
 ```
-
-Windows 也可以直接双击 `记账.bat`。
 
 ## 自动记账
 
