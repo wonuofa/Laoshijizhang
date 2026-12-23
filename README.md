@@ -134,7 +134,7 @@ ledger/             早期版本（Excel 驱动），保留但不再开发
 server/             发版脚本：打包、上传、统计
 
 android-src/        安卓工程（完整，可直接编译）
-  android/app/src/main/java/com/example/laoshijizhang/
+  android/app/src/main/java/com/wonuofa/ledger/
     LedgerNotificationListener.java   读通知：三道关，验证码类直接丢
     NotifyQueue.java / SmsQueue.java  临时队列：20 条，10/30 分钟过期
     SmsPlugin.java                    读短信库
@@ -145,7 +145,7 @@ android-src/        安卓工程（完整，可直接编译）
 
 ## 构建 APK
 
-完整工程在 `android-src/`，原生源码（读通知、读短信、热更新）都在 `android-src/android/app/src/main/java/com/example/laoshijizhang/`，
+完整工程在 `android-src/`，原生源码（读通知、读短信、热更新）都在 `android-src/android/app/src/main/java/com/wonuofa/ledger/`，
 可以直接看、可以审。
 
 **需要**：Android SDK（compileSdk 35）+ JDK 17 + Node 18+
