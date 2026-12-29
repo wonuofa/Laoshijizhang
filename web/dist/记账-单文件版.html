@@ -388,6 +388,7 @@ canvas{display:block;width:100%}
 }
 .field input:focus,.field select:focus{border-color:var(--accent);background:var(--card)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two.single{grid-template-columns:1fr}
 
 /* ---------- 初始化设置 ---------- */
 .setup{
@@ -500,6 +501,97 @@ canvas{display:block;width:100%}
 .dq-nm{font-size:13.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dq-am{font-size:13.5px;font-weight:600;flex:none}
 .dq-act{font-size:11px;color:var(--txt3);flex:none}
+
+/* ---------- 债务弹窗：对象详情 / 记一笔 / 收回还款 / 修改对象 ---------- */
+.dsh-head{display:flex;align-items:center;gap:11px;margin:2px 0 14px}
+.dsh-av{width:42px;height:42px;flex:0 0 auto;border-radius:13px;display:grid;place-items:center;
+  font-size:17px;font-weight:600;background:var(--line2);color:var(--txt2)}
+.dsh-av.owed{background:color-mix(in srgb,var(--blue) 13%,var(--card));color:var(--blue)}
+.dsh-av.owe{background:var(--red-weak);color:var(--red)}
+.dsh-tt{flex:1;min-width:0}
+.dsh-name{font-size:17px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-sub{font-size:12px;color:var(--txt3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-x{width:32px;height:32px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;
+  background:var(--card2);border:1px solid var(--line);color:var(--txt3)}
+.dsh-x:active{background:var(--line2)}
+.dsh-x svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;fill:none}
+
+.dsh-hero{border-radius:16px;padding:14px 16px;margin-bottom:12px;
+  background:var(--card2);border:1px solid var(--line2)}
+.dsh-hero.owed{background:color-mix(in srgb,var(--blue) 7%,var(--card));border-color:color-mix(in srgb,var(--blue) 22%,var(--line))}
+.dsh-hero.owe{background:var(--red-weak);border-color:transparent}
+.dsh-hero.both{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dsh-hlb{font-size:11.5px;color:var(--txt3);letter-spacing:.02em;display:flex;align-items:baseline;gap:6px}
+.dsh-hlb span{font-size:10.5px;opacity:.85}
+.dsh-hv{font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.25;margin-top:2px;font-variant-numeric:tabular-nums}
+.dsh-hv.owed{color:var(--blue)}
+.dsh-hv.owe{color:var(--red)}
+.dsh-hero.both .dsh-hv{font-size:24px}
+.dsh-hero.done .dsh-hv{color:var(--txt3);font-size:22px}
+.dsh-note{font-size:12px;color:var(--txt2);line-height:1.6;margin-top:9px;padding-top:9px;
+  border-top:1px dashed var(--line2);word-break:break-word}
+
+.dsh-btns{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.dsh-acts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.dsh-b{height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card2);
+  font-size:13.5px;color:var(--txt);display:flex;align-items:center;justify-content:center;gap:4px;
+  transition:transform .08s,opacity .15s}
+.dsh-b:active{transform:scale(.98);opacity:.85}
+.dsh-b.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+@media (prefers-color-scheme: dark){.dsh-b.pri{color:#04201d}}
+
+.dsh-sec{display:flex;align-items:baseline;justify-content:space-between;margin:4px 2px 8px;font-size:12px;color:var(--txt3)}
+.dsh-sec b{font-weight:500;color:var(--txt2);font-size:12.5px;letter-spacing:.02em}
+.dsh-n{font-size:11.5px;color:var(--txt3)}
+.dsh-list{background:var(--card2);border:1px solid var(--line2);border-radius:14px;overflow-y:auto;max-height:280px;-webkit-overflow-scrolling:touch}
+.dsh-item{display:flex;align-items:center;gap:8px;padding:10px 9px 10px 11px}
+.dsh-item+.dsh-item{border-top:1px solid var(--line2)}
+.dsh-ico{width:28px;height:28px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;background:var(--line2);color:var(--txt2)}
+.dsh-ico svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.dsh-ico.in{background:var(--accent-weak);color:var(--accent)}
+.dsh-im{flex:1;min-width:0}
+.dsh-it{font-size:13.5px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-ib{font-size:11.5px;color:var(--txt3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-ia{flex:0 0 auto;font-size:13.5px;font-weight:600;color:var(--txt);font-variant-numeric:tabular-nums}
+.dsh-ia.in{color:var(--accent)}
+.dsh-op{flex:0 0 auto;width:27px;height:27px;border-radius:8px;background:var(--card);border:1px solid var(--line);
+  font-size:11px;color:var(--txt3);display:grid;place-items:center}
+.dsh-op:active{background:var(--line2)}
+.dsh-op.del:active{background:var(--red-weak);border-color:var(--red);color:var(--red)}
+.dsh-link{display:block;width:100%;padding:14px 0 2px;text-align:center;font-size:12.5px;color:var(--txt3);background:none}
+.dsh-link:active{color:var(--accent)}
+
+/* 债务表单：大金额输入、方向切换提示、对象快捷选择 */
+.dsh-form .field{margin-bottom:12px}
+.dsh-hint{font-size:11.5px;color:var(--txt3);margin-top:7px;line-height:1.5}
+.dsh-picks{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.dsh-picks .chip{padding:6px 12px;font-size:12.5px}
+.dsh-amt{display:flex;align-items:center;gap:8px;height:58px;padding:0 15px;border-radius:14px;
+  border:1px solid var(--line);background:var(--card2)}
+.dsh-amt:focus-within{border-color:var(--accent);background:var(--card)}
+.dsh-amt b{font-size:20px;font-weight:500;color:var(--txt3);flex:none}
+.dsh-amt input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;padding:0;
+  font-size:27px;font-weight:600;letter-spacing:-.01em}
+.dsh-amt input::-webkit-outer-spin-button,.dsh-amt input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.dsh-amt input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.dsh-hero .dsh-amt{border:0;background:none;padding:0;height:auto;border-radius:0;gap:6px}
+.dsh-hero .dsh-amt:focus-within{background:none}
+.dsh-hero .dsh-amt input{height:44px;font-size:30px;letter-spacing:-.02em}
+.dsh-hero .dsh-amt input:focus{background:none;border-color:transparent}
+.dsh-hero .dsh-amt b{font-size:20px;color:inherit;opacity:.55}
+.dsh-hero.owed .dsh-amt{color:var(--blue)}
+.dsh-hero.owe .dsh-amt{color:var(--red)}
+.dsh-prev{font-size:12px;color:var(--txt3);margin:-4px 2px 12px;line-height:1.6}
+.dsh-prev b{color:var(--txt2);font-weight:600}
+.dsh-danger{display:flex;align-items:center;justify-content:center;width:100%;margin-top:14px;padding:12px 0;
+  border-radius:12px;border:1px solid var(--line);background:var(--card2);font-size:13px;color:var(--red)}
+.dsh-danger:active{background:var(--red-weak);border-color:var(--red)}
+.dsh-foot-note{font-size:11.5px;color:var(--txt3);line-height:1.65;margin-top:9px;text-align:center}
+
+/* 预算页：债务卡片顶部可点，进对象详情 */
+button.dc-top{width:100%;text-align:left;background:none;border:0;padding:0;color:inherit}
+button.dc-top:active .dc-name{color:var(--accent)}
+.dc-more{flex:none;font-size:12px;color:var(--txt3)}
 
 /* 版本与更新 */
 .upd-top{padding:2px 0 8px}
@@ -6090,11 +6182,12 @@ const UI = (() => {
           ? `<div class="ev-list debt-list">${detail || '<div class="ev-empty">还没有记过这一项</div>'}</div>`
           : '');
       return `<div class="debt-card">
-        <div class="dc-top">
+        <button type="button" class="dc-top" data-act="debt-open" data-id="${c.id}" aria-label="查看 ${esc(c.name)} 的明细">
           <span class="dc-dir" style="background:${badgeColor}">${badge}</span>
           <span class="dc-name">${esc(c.name)}</span>
           ${due ? `<span class="dc-due${overdue ? ' over' : ''}">${esc(due)}</span>` : ''}
-        </div>
+          <span class="dc-more">详情 ›</span>
+        </button>
         <div class="dc-num">
           ${c.owed > 0 ? `<b style="color:#2563eb">${money(c.owed)}</b><span class="dc-unit">待收</span>` : ''}
           ${c.owe > 0 ? `<b style="color:var(--red)">${money(c.owe)}</b><span class="dc-unit">待还</span>` : ''}
@@ -6395,9 +6488,9 @@ const Log = (() => {
 <script>
 /* version.js */
 /* 由 build_web.py 生成，跟着 app/version.txt 走 */
-window.APP_VERSION = '1.3.6';
+window.APP_VERSION = '1.3.7';
 window.APP_CHANNEL = 'release';
-window.APP_BUILTIN = '1.3.6.16';
+window.APP_BUILTIN = '1.3.7.0';
 
 </script>
 <script>
@@ -6409,7 +6502,7 @@ window.APP_BUILTIN = '1.3.6.16';
    所以所有调用都要先判断插件在不在，缺了就降级成「手动下载」。
    ============================================================ */
 
-const UPDATE_SRC = 'https://001-1476051621.cos.ap-beijing.myqcloud.com/release.json';
+const UPDATE_SRC = 'https://YOUR_BUCKET.cos.ap-beijing.myqcloud.com/release.json';
 const UPDATE_CACHE_KEY = 'updateCache';
 
 const Update = (() => {
@@ -8423,6 +8516,7 @@ const Setup = (() => {
       if (!el) return;
       const { act, id } = el.dataset;
       if (act === 'debt-list') { UI.toggleDebtList(id); UI.renderBudget(); return; }
+      if (act === 'debt-open') { openDebtContactSheet(id); return; }
       if (act === 'debt-new') { openDebtOpSheet(id, el.dataset.kind || '借出', null); return; }
       if (act === 'debt-repay') { openDebtSettleSheet(id, el.dataset.kind || '收回'); return; }
       if (act === 'debt-edit') { openDebtContactEditSheet(id); return; }
@@ -9151,7 +9245,7 @@ const Setup = (() => {
   }
 
   /* ---------- 匿名使用统计 ---------- */
-  const STAT_URL = 'https://001-1476051621.cos.ap-beijing.myqcloud.com/stat.gif';
+  const STAT_URL = 'https://YOUR_BUCKET.cos.ap-beijing.myqcloud.com/stat.gif';
 
   function randHex(n) {
     const a = new Uint8Array(Math.ceil(n / 2));
@@ -9447,7 +9541,7 @@ const Setup = (() => {
           border-radius:11px;background:var(--card);color:var(--txt);font:14px/1.6 inherit;resize:vertical"></textarea>
       </div>
       <div class="sm" style="color:var(--txt3);margin:2px 0 10px;line-height:1.6">
-        收件人：wonuofa@qq.com<br>
+        收件人：feedback@example.com<br>
         <span id="fbLen">日志 0 字</span>
       </div>
       <button class="btn" id="fbSend">用邮件发送</button>
@@ -9531,7 +9625,7 @@ const Setup = (() => {
           + kept.join('\n');
         trunc = true;
       }
-      const url = 'mailto:wonuofa@qq.com'
+      const url = 'mailto:feedback@example.com'
         + '?subject=' + encodeURIComponent('记账 App 反馈 v' + info.app)
         + '&body=' + encodeURIComponent(body);
       if (trunc) {
@@ -9545,7 +9639,7 @@ const Setup = (() => {
           : '已打开邮件 App，检查一下内容再点发送。';
       } catch (e) {
         const tip = $('#fbTip');
-        if (tip) tip.textContent = '打不开邮件 App。点「复制全部」，自己发到 wonuofa@qq.com 也行。';
+        if (tip) tip.textContent = '打不开邮件 App。点「复制全部」，自己发到 feedback@example.com 也行。';
       }
     };
 
@@ -9553,7 +9647,7 @@ const Setup = (() => {
       const { head, logs } = await buildText();
       try {
         await navigator.clipboard.writeText(head + '\n' + logs);
-        UI.toast('已复制，发到 wonuofa@qq.com');
+        UI.toast('已复制，发到 feedback@example.com');
       } catch (e) {
         UI.toast('复制失败，试试长按选中');
       }
@@ -9917,6 +10011,16 @@ const Setup = (() => {
     return r.amount > 0 ? '借入' : '还款';
   }
 
+  /** 小图标（债务弹窗用，统一描边，不依赖字体） */
+  const DSH_X = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+  const DSH_OUT = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11L11 5M6.2 5H11v4.8"/></svg>';
+  const DSH_IN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 5L5 11M9.8 11H5V6.2"/></svg>';
+  function debtInitial(name) {
+    const t = String(name || '').trim();
+    return t ? Array.from(t)[0] : '?';
+  }
+  function debtDirCls(kind) { return DEBT_META[kind] && DEBT_META[kind].dir === 'owe' ? 'owe' : 'owed'; }
+
   /** 新建 / 修改一笔借款或借出（借出↔借入、收回↔还款之间可以改方向） */
   function openDebtOpSheet(cid, kind, rec) {
     const editing = !!rec;
@@ -9925,53 +10029,93 @@ const Setup = (() => {
       if (!rec.debtContactId) { UI.toast('这笔历史流水还没关联对象'); return; }
       kind = debtKindOf(rec);
     }
+    const contact = c0 || (editing ? debtContactById(rec.debtContactId) : null);
     let curKind = kind || '借出';
-    const isPrincipal = curKind === '借出' || curKind === '借入';
-    const others = debtContactsAll().filter((c) => c.id !== cid);
-    const pair = isPrincipal ? ['借出', '借入'] : ['收回', '还款'];
+    const others = debtContactsAll().filter((x) => !contact || x.id !== contact.id);
+    const pair = ['借出', '借入'];
+    const settlePair = ['收回', '还款'];
+    const isPrincipal = () => curKind === '借出' || curKind === '借入';
     const paint = () => {
-      $$('#sheetIn [data-k]').forEach((b) => {
-        const on = b.dataset.k === curKind;
-        b.classList.toggle('pri', on);
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
+      $$('#sheetIn [data-k]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === curKind ? 'true' : 'false'));
       const h = $('#dKindHint'); if (h) h.textContent = DEBT_META[curKind].hint;
+      const av = $('#dAv'); if (av) av.className = 'dsh-av ' + debtDirCls(curKind);
+      const seg = $('#dKindSeg');
+      if (seg) {
+        const ks = isPrincipal() ? pair : settlePair;
+        if (seg.dataset.ks !== ks.join(',')) {
+          seg.dataset.ks = ks.join(',');
+          seg.innerHTML = ks.map((k) => `<button type="button" data-k="${k}">${k}</button>`).join('');
+          $$('#sheetIn [data-k]').forEach((b) => { b.onclick = () => { curKind = b.dataset.k; paint(); syncDue(); }; });
+        }
+      }
     };
+    const syncDue = () => {
+      const principal = isPrincipal();
+      const row = $('#dDueRow'); if (row) row.hidden = !principal;
+      const dates = $('#dDates'); if (dates) dates.classList.toggle('single', !principal);
+    };
+    const principalAtStart = curKind === '借出' || curKind === '借入';
     UI.openSheet(`
-      <h3>${editing ? '改这笔' : (c0 ? '记一笔 · ' + UI.esc(c0.name) : '新的借款 / 借出')}</h3>
-      ${editing || c0 ? `<div class="sm" style="color:var(--txt3);margin:-4px 0 10px">对方：<b style="color:var(--txt)">${UI.esc(c0 ? c0.name : (debtContactById(rec.debtContactId) || {}).name || '')}</b></div>` : `
-        <div class="field"><label>对方（对象）</label>
-          <input id="dName" list="dContactList" placeholder="比如：李 / 萧" autocomplete="off">
-          <datalist id="dContactList">${others.map((c) => `<option value="${UI.esc(c.name)}"></option>`).join('')}</datalist>
-          ${others.length ? `<div class="chips" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${others.map((c) => `<button class="chip" type="button" data-pick="${UI.esc(c.name)}">${UI.esc(c.name)}</button>`).join('')}</div>` : ''}
-        </div>`}
-      <div class="frow"><label>方向</label>
-        <div style="display:flex;gap:8px">
-          ${pair.map((k) => `<button class="mini" type="button" data-k="${k}">${k}</button>`).join('')}
-        </div></div>
-      <div class="sm" id="dKindHint" style="color:var(--txt3);margin:-4px 0 10px"></div>
-      <div class="frow"><label>金额</label><input id="dAmt" type="number" inputmode="decimal" value="${editing ? r2(Math.abs(rec.amount)) : ''}" placeholder="0"></div>
-      <div class="frow"><label>日期</label><input id="dStart" type="date" value="${editing ? rec.date : todayISO()}"></div>
-      <div class="frow" id="dDueRow"><label>约定还清（可不填）</label><input id="dDue" type="date" value="${editing ? (rec.debtDue || '') : ''}"></div>
-      <div class="frow"><label>备注（可不填）</label><input id="dNote" value="${editing ? UI.esc(rec.debtNote || '') : ''}" placeholder="为什么借 / 怎么还"></div>
-      <div class="acts">
-        <button class="btn pri" id="dSave">保存</button>
-        <button class="btn ghost" id="dCancel">取消</button>
+      <div class="dsh-form">
+        <div class="dsh-head">
+          <span class="dsh-av ${debtDirCls(curKind)}" id="dAv">${UI.esc(contact ? debtInitial(contact.name) : '新')}</span>
+          <div class="dsh-tt">
+            <div class="dsh-name">${editing ? '改这笔' : '记一笔'}${contact ? ' · ' + UI.esc(contact.name) : ''}</div>
+            <div class="dsh-sub">${editing ? '改完账本和现金一起变' : (contact ? '选方向和金额，记完就生效' : '先填对方，同名会归到一个对象')}</div>
+          </div>
+          <button class="dsh-x" id="dCancel" aria-label="关闭">${DSH_X}</button>
+        </div>
+        ${!editing && !contact ? `
+          <div class="field"><label>对方（对象）</label>
+            <input id="dName" list="dContactList" placeholder="比如：李 / 萧" autocomplete="off">
+            <datalist id="dContactList">${others.map((x) => `<option value="${UI.esc(x.name)}"></option>`).join('')}</datalist>
+            ${others.length ? `<div class="dsh-picks">${others.map((x) => `<button class="chip" type="button" data-pick="${UI.esc(x.name)}" aria-pressed="false">${UI.esc(x.name)}</button>`).join('')}</div>` : ''}
+          </div>` : ''}
+        <div class="field"><label>方向</label>
+          <div class="seg" id="dKindSeg" data-ks="${(principalAtStart ? pair : settlePair).join(',')}">
+            ${(principalAtStart ? pair : settlePair).map((k) => `<button type="button" data-k="${k}" aria-pressed="${k === curKind}">${k}</button>`).join('')}
+          </div>
+          <div class="dsh-hint" id="dKindHint">${DEBT_META[curKind].hint}</div>
+        </div>
+        <div class="field"><label>金额</label>
+          <div class="dsh-amt"><b>¥</b><input id="dAmt" type="number" inputmode="decimal" value="${editing ? r2(Math.abs(rec.amount)) : ''}" placeholder="0"></div>
+        </div>
+        <div class="two" id="dDates">
+          <div class="field"><label>日期</label><input id="dStart" type="date" value="${editing ? rec.date : todayISO()}"></div>
+          <div class="field" id="dDueRow"><label>约定还清</label><input id="dDue" type="date" value="${editing ? (rec.debtDue || '') : ''}"></div>
+        </div>
+        <div class="field"><label>备注（可不填）</label><input id="dNote" value="${editing ? UI.esc(rec.debtNote || '') : ''}" placeholder="为什么借 / 怎么还"></div>
+        <button class="btn" id="dSave">${editing ? '保存' : '记下'}</button>
       </div>
     `);
-    const syncDue = () => { const row = $('#dDueRow'); if (row) row.style.display = (curKind === '借出' || curKind === '借入') ? '' : 'none'; };
+    const syncPicks = () => {
+      const v = (($('#dName') && $('#dName').value) || '').trim();
+      $$('#sheetIn [data-pick]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.pick === v ? 'true' : 'false'));
+    };
+    const bindKind = () => {
+      $$('#sheetIn [data-k]').forEach((b) => {
+        b.onclick = () => { curKind = b.dataset.k; paint(); syncDue(); };
+      });
+    };
+    bindKind();
     paint(); syncDue();
-    $$('#sheetIn [data-k]').forEach((b) => {
-      b.onclick = () => { curKind = b.dataset.k; paint(); syncDue(); };
-    });
     $$('#sheetIn [data-pick]').forEach((b) => {
-      b.onclick = () => { const inp = $('#dName'); if (inp) inp.value = b.dataset.pick; };
+      b.onclick = () => {
+        const inp = $('#dName'); if (inp) inp.value = b.dataset.pick;
+        syncPicks();
+        const av = $('#dAv'); if (av) av.textContent = debtInitial(b.dataset.pick);
+      };
+    });
+    const nmInp = $('#dName');
+    if (nmInp) nmInp.addEventListener('input', () => {
+      syncPicks();
+      const av = $('#dAv'); if (av) av.textContent = debtInitial(nmInp.value || '新');
     });
     $('#dCancel').onclick = UI.closeSheet;
     $('#dSave').onclick = async () => {
-      let c = c0;
+      let c = contact;
       if (!editing && !c) {
-        const nm = ($('#dName') && $('#dName').value || '').trim();
+        const nm = (($('#dName') && $('#dName').value) || '').trim();
         if (!nm) { UI.toast('写个对方的名字', true); return; }
         c = await ensureDebtContact(nm);
         if (!c) { UI.toast('名字不对', true); return; }
@@ -10017,20 +10161,40 @@ const Setup = (() => {
     const t = contactTotals(cid);
     const left = r2(kind === '收回' ? t.owed : t.owe);
     if (!(left > 0)) { UI.toast('这笔已经结清了'); return; }
+    const isIn = kind === '收回';
+    const cls = isIn ? 'owed' : 'owe';
     UI.openSheet(`
-      <h3>${kind}一笔 · ${UI.esc(c.name)}</h3>
-      <div class="sm" style="color:var(--txt3);margin:-4px 0 10px">可${kind} ${money(left)}</div>
-      <div class="frow"><label>金额</label><input id="rAmt" type="number" inputmode="decimal" value="${left}" placeholder="0"></div>
-      <div class="frow"><label>日期</label><input id="rDate" type="date" value="${todayISO()}"></div>
-      <div class="frow"><label>备注（可不填）</label><input id="rNote" placeholder="比如：微信还了一半"></div>
-      <div class="acts">
-        <button class="btn pri" id="rSave">记账</button>
-        <button class="btn ghost" id="rCancel">取消</button>
-      </div>
-      <div class="sm" style="color:var(--txt3);line-height:1.6;margin-top:10px">
-        会同时记一笔账本流水（分类是「负债」），不计入本月收支，只动现金。
+      <div class="dsh-form">
+        <div class="dsh-head">
+          <span class="dsh-av ${cls}">${UI.esc(debtInitial(c.name))}</span>
+          <div class="dsh-tt">
+            <div class="dsh-name">${kind}一笔 · ${UI.esc(c.name)}</div>
+            <div class="dsh-sub">${isIn ? '对方还你，现金回来' : '你还对方，现金出去'}</div>
+          </div>
+          <button class="dsh-x" id="rCancel" aria-label="关闭">${DSH_X}</button>
+        </div>
+        <div class="dsh-hero ${cls}">
+          <div class="dsh-hlb">${isIn ? '这次收回' : '这次还'} <span>最多 ${money(left)}</span></div>
+          <div class="dsh-amt"><b>¥</b><input id="rAmt" type="number" inputmode="decimal" value="${left}" placeholder="0"></div>
+        </div>
+        <div class="dsh-prev" id="rPrev"></div>
+        <div class="field"><label>日期</label><input id="rDate" type="date" value="${todayISO()}"></div>
+        <div class="field"><label>备注（可不填）</label><input id="rNote" placeholder="比如：微信还了一半"></div>
+        <button class="btn" id="rSave">${isIn ? '记下收回' : '记下还款'}</button>
+        <div class="dsh-foot-note">会记一笔账本流水，只动现金，不计入本月收支</div>
       </div>
     `);
+    const upd = () => {
+      const el = $('#rPrev'); if (!el) return;
+      const v = parseAmt($('#rAmt').value);
+      if (!isFinite(v) || !(v > 0)) { el.textContent = ''; return; }
+      const rem = r2(left - v);
+      if (rem > 0.005) el.innerHTML = `之后还剩 <b>${money(rem)}</b>`;
+      else if (rem >= -0.005) el.innerHTML = '刚好结清 · 对象会从列表收起';
+      else el.innerHTML = `<span style="color:var(--red)">超过可${kind}的 ${money(left)}</span>`;
+    };
+    $('#rAmt').addEventListener('input', upd);
+    upd();
     $('#rCancel').onclick = UI.closeSheet;
     $('#rSave').onclick = async () => {
       const amt = parseAmt($('#rAmt').value);
@@ -10047,39 +10211,69 @@ const Setup = (() => {
     };
   }
 
-  /** 从首页「借钱 / 还钱」点进一个对象：看余额、明细、直接操作 */
+  /** 从预算页卡片 / 首页「借钱还钱」点进一个对象：看余额、明细、直接操作 */
   function openDebtContactSheet(cid) {
     const c = contactRows({ includeSettled: true }).find((x) => x.id === cid);
     if (!c) return;
     const recs = c.recs.slice().reverse();
+    const both = c.owed > 0 && c.owe > 0;
+    const heroCls = both ? 'both' : (c.owed > 0 ? 'owed' : (c.owe > 0 ? 'owe' : 'done'));
+    const avCls = both ? '' : (c.owed > 0 ? 'owed' : (c.owe > 0 ? 'owe' : ''));
+    let hero = '';
+    if (both) {
+      hero = `<div><div class="dsh-hlb">待收 <span>别人欠我</span></div><div class="dsh-hv owed">${money(c.owed)}</div></div>
+        <div><div class="dsh-hlb">待还 <span>我欠别人</span></div><div class="dsh-hv owe">${money(c.owe)}</div></div>`;
+    } else if (c.owed > 0) {
+      hero = `<div class="dsh-hlb">待收 <span>别人欠我</span></div><div class="dsh-hv owed">${money(c.owed)}</div>`;
+    } else if (c.owe > 0) {
+      hero = `<div class="dsh-hlb">待还 <span>我欠别人</span></div><div class="dsh-hv owe">${money(c.owe)}</div>`;
+    } else {
+      hero = `<div class="dsh-hlb">已结清</div><div class="dsh-hv">${money(0)}</div>`;
+    }
+    if (c.note) hero += `<div class="dsh-note">${UI.esc(c.note)}</div>`;
+    const pri = [];
+    if (c.owed > 0) pri.push(`<button class="dsh-b pri" data-dact="settle" data-kind="收回">收回一笔</button>`);
+    if (c.owe > 0) pri.push(`<button class="dsh-b pri" data-dact="settle" data-kind="还款">还一笔</button>`);
+    const btns = `<div class="dsh-btns">
+        ${pri.length ? `<div class="dsh-acts">${pri.join('')}</div>` : ''}
+        <div class="dsh-acts">
+          <button class="dsh-b" data-dact="new" data-kind="借出">＋ 借出一笔</button>
+          <button class="dsh-b" data-dact="new" data-kind="借入">＋ 借入一笔</button>
+        </div>
+      </div>`;
     const detail = recs.map((r) => {
       const k = debtKindOf(r);
       const pos = r.amount > 0;
-      return `<div class="dbt-rec">
-        <span class="d">${UI.esc(String(r.date || '').slice(5))}</span>
-        <span class="t">${UI.esc(k)}${r.debtNote ? ' · ' + UI.esc(r.debtNote) : ''}${r.debtDue ? ' · 约定 ' + UI.esc(r.debtDue) : ''}</span>
-        <span class="a${pos ? ' pos' : ''}">${pos ? '+' : '−'}${money(Math.abs(r.amount))}</span>
-        <button class="mini" data-dact="op-edit" data-id="${r.id}">改</button>
-        <button class="mini" data-dact="op-del" data-id="${r.id}">删</button>
+      const bits = [String(r.date || '').slice(5)];
+      if (r.debtNote) bits.push(r.debtNote);
+      if (r.debtDue) bits.push('约定 ' + r.debtDue);
+      return `<div class="dsh-item">
+        <span class="dsh-ico ${pos ? 'in' : 'out'}">${pos ? DSH_IN : DSH_OUT}</span>
+        <div class="dsh-im">
+          <div class="dsh-it">${UI.esc(k)}</div>
+          <div class="dsh-ib">${UI.esc(bits.join(' · '))}</div>
+        </div>
+        <span class="dsh-ia${pos ? ' in' : ''}">${pos ? '+' : '−'}${money(Math.abs(r.amount))}</span>
+        <button class="dsh-op" data-dact="op-edit" data-id="${r.id}">改</button>
+        <button class="dsh-op del" data-dact="op-del" data-id="${r.id}">删</button>
       </div>`;
     }).join('');
     UI.openSheet(`
-      <h3>${UI.esc(c.name)}</h3>
-      <div class="sm" style="color:var(--txt3);margin:-4px 0 12px;line-height:1.7">
-        ${c.owed > 0 ? `待收 <b style="color:#2563eb">${money(c.owed)}</b>　` : ''}
-        ${c.owe > 0 ? `待还 <b style="color:var(--red)">${money(c.owe)}</b>　` : ''}
-        ${c.done ? '已结清' : ''}
-        ${c.note ? `<br>${UI.esc(c.note)}` : ''}
+      <div class="dsh">
+        <div class="dsh-head">
+          <span class="dsh-av ${avCls}">${UI.esc(debtInitial(c.name))}</span>
+          <div class="dsh-tt">
+            <div class="dsh-name">${UI.esc(c.name)}</div>
+            <div class="dsh-sub">${c.recs.length} 笔明细${c.done ? ' · 已结清' : ''}</div>
+          </div>
+          <button class="dsh-x" id="dcClose" aria-label="关闭">${DSH_X}</button>
+        </div>
+        <div class="dsh-hero ${heroCls}">${hero}</div>
+        ${btns}
+        <div class="dsh-sec"><b>明细</b><span class="dsh-n">${c.recs.length} 笔</span></div>
+        <div class="dsh-list">${detail || '<div class="ev-empty">还没有记过这一项</div>'}</div>
+        <button class="dsh-link" data-dact="edit">修改名字 / 备注</button>
       </div>
-      <div class="acts" style="flex-wrap:wrap">
-        <button class="mini" data-dact="new" data-kind="借出">借出一笔</button>
-        <button class="mini" data-dact="new" data-kind="借入">借入一笔</button>
-        ${c.owed > 0 ? `<button class="mini pri" data-dact="settle" data-kind="收回">收回一笔</button>` : ''}
-        ${c.owe > 0 ? `<button class="mini pri" data-dact="settle" data-kind="还款">还一笔</button>` : ''}
-        <button class="mini" data-dact="edit">修改对象</button>
-      </div>
-      <div class="ev-list debt-list" style="margin-top:10px">${detail || '<div class="ev-empty">还没有明细</div>'}</div>
-      <button class="btn ghost" id="dcClose" style="margin-top:12px">关闭</button>
     `);
     $('#dcClose').onclick = UI.closeSheet;
     $$('#sheetIn [data-dact]').forEach((el) => {
@@ -10114,16 +10308,20 @@ const Setup = (() => {
     if (!c) return;
     const n = contactDebtRecords(cid).length;
     UI.openSheet(`
-      <h3>修改对象</h3>
-      <div class="frow"><label>对方名字</label><input id="cName" value="${UI.esc(c.name)}"></div>
-      <div class="frow"><label>备注</label><input id="cNote" value="${UI.esc(c.note || '')}" placeholder="可不填"></div>
-      <div class="acts">
-        <button class="btn pri" id="cSave">保存</button>
-        <button class="btn ghost" id="cCancel">取消</button>
-      </div>
-      <button class="btn danger" id="cDel" style="margin-top:10px">删除对象和名下 ${n} 笔明细</button>
-      <div class="sm" style="color:var(--txt3);line-height:1.6;margin-top:8px">
-        删除会连同这个对象下的借款/还款流水一起删除，现金会按实际记录恢复。
+      <div class="dsh-form">
+        <div class="dsh-head">
+          <span class="dsh-av">${UI.esc(debtInitial(c.name))}</span>
+          <div class="dsh-tt">
+            <div class="dsh-name">修改对象</div>
+            <div class="dsh-sub">${n} 笔明细 · 改名会同步到每笔流水</div>
+          </div>
+          <button class="dsh-x" id="cCancel" aria-label="关闭">${DSH_X}</button>
+        </div>
+        <div class="field"><label>对方名字</label><input id="cName" value="${UI.esc(c.name)}" placeholder="比如：李 / 萧"></div>
+        <div class="field"><label>备注（可不填）</label><input id="cNote" value="${UI.esc(c.note || '')}" placeholder="比如：大学同学 / 之前借过"></div>
+        <button class="btn" id="cSave">保存</button>
+        <button class="dsh-danger" id="cDel">删除对象和名下 ${n} 笔明细</button>
+        <div class="dsh-foot-note">删除会连同这个对象下的借款 / 还款流水一起删除，现金会按实际记录恢复。</div>
       </div>
     `);
     $('#cCancel').onclick = UI.closeSheet;
