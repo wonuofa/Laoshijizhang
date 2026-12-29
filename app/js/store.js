@@ -51,7 +51,10 @@ const S = {
   terms: 'plain',     // 预算页用词：plain / pro
   chartOrder: {},     // 图表组内顺序 {group:[key]}
   chartHidden: [],    // 被隐藏的图表 key
-  debts: [],          // 借入 / 借出
+  debts: [],          // 旧模型：借入 / 借出（迁移后不再使用）
+  debtContacts: [],   // 债务对象（按对方归纳，像钱包）
+  debtAutoArchive: true,  // 结清后自动隐藏/归档
+  debtAutoDelete: false,  // 结清后自动删除条目（默认关）
   smsOn: false,       // 短信自动记账开关
   refundOf: '',       // 这笔退款冲的是哪一笔支出
   repayTarget: '',    // 这笔是还哪个欠款（花呗 或 某个借款 id）
@@ -164,13 +167,16 @@ async function seedIfEmpty() {
 
 async function loadAll() {
   await seedIfEmpty();
-  const [debts] = await Promise.all([DB.all('debts')]);
+  const [debts, debtContacts] = await Promise.all([DB.all('debts'), DB.all('debtContacts')]);
   S.debts = debts || [];
-  const [recs, fund, opening, budget, lastBackup, cats, folds, terms, layout] = await Promise.all([
+  S.debtContacts = debtContacts || [];
+  const [recs, fund, opening, budget, lastBackup, cats, folds, terms, layout, debtAutoArchive, debtAutoDelete] = await Promise.all([
     DB.all('records'), DB.all('fund'), DB.kvGet('opening'), DB.kvGet('budget'),
     DB.kvGet('lastBackup'), DB.kvGet('cats'), DB.kvGet('folds'), DB.kvGet('terms'),
-    DB.kvGet('chartLayout')
+    DB.kvGet('chartLayout'), DB.kvGet('debtAutoArchive'), DB.kvGet('debtAutoDelete')
   ]);
+  S.debtAutoArchive = debtAutoArchive !== false;
+  S.debtAutoDelete = debtAutoDelete === true;
   if (layout) { S.chartOrder = layout.order || {}; S.chartHidden = layout.hidden || []; }
   S.folds = folds || {};
   S.terms = terms === 'pro' ? 'pro' : 'plain';
@@ -185,6 +191,7 @@ async function loadAll() {
   let dirty = migrateFixed();
   if (migrateEventRange()) dirty = true;
   if (dirty) await saveBudget();
+  await migrateDebtModel();
   S.loaded = true;
 }
 
@@ -228,8 +235,12 @@ async function addRecord(it) {
     created_at: now,
     updated_at: now
   };
-  // 债务流水要带方向，才能算出「欠多少 / 应收多少」随时怎么变
+  // 债务流水要带方向、对象、种类，余额才能从流水算出来
   if (it.debtDir) rec.debtDir = it.debtDir;
+  if (it.debtKind) rec.debtKind = it.debtKind;
+  if (it.debtContactId) rec.debtContactId = it.debtContactId;
+  if (it.debtDue) rec.debtDue = it.debtDue;
+  if (it.debtNote) rec.debtNote = it.debtNote;
   // 退款记着它是退哪一笔，统计时冲减那一笔的分类
   if (it.refundOf) rec.refundOf = it.refundOf;
   // 付款方式：花呗是「没付钱但欠了钱」，不能动现金
@@ -402,23 +413,121 @@ function allMonths() {
 }
 
 /* ============================================================
-   债务：借入（我欠别人）/ 借出（别人欠我）
-   - 债是一条实体（有状态、有期限），不是流水
-   - 借到钱 / 还钱时才产生流水，cat = '负债'，只影响现金、不进收支统计
+   债务：按「对象」归纳，流水就是明细
+   - debtContacts：对象（对方），像钱包一样，一个对象下面多笔操作
+   - 每笔操作就是一条 cat='负债' 的账本流水：
+       借出 / 收回（debtDir='owed'）
+       借入 / 还款（debtDir='owe'）
+     amount 就是现金方向：借出/还款为负，借入/收回为正
+   - 余额全部从流水算出来；改/删流水自动同步，不会再有一份「债务余额」对不上
    ============================================================ */
-function debtsAll() { return (S.debts || []).filter((d) => !d.deleted); }
-function debtRows() {
-  return debtsAll()
-    .map((d) => {
-      const left = r2(d.amount - (d.paid || 0));
-      const total = Number(d.amount) || 0;
-      return { ...d, left, pct: total > 0 ? r2((d.paid || 0) / total * 100) : 0 };
-    })
-    .sort((a, b) => (a.dueDate || '9999') < (b.dueDate || '9999') ? -1 : 1);
+function debtContactsAll() { return (S.debtContacts || []).filter((c) => !c.deleted); }
+function debtContactById(id) {
+  return (S.debtContacts || []).find((c) => c.id === id && !c.deleted) || null;
 }
-// 我欠出去还没还的（要减掉的）/ 别人欠我还没给的（要加上的）
-function oweLeft() { return r2(debtRows().filter((d) => d.dir === 'owe').reduce((s, d) => s + d.left, 0)); }
-function owedLeft() { return r2(debtRows().filter((d) => d.dir === 'owed').reduce((s, d) => s + d.left, 0)); }
+function debtRecordsAll() {
+  return liveAll().filter((r) => r.cat === DEBT_CAT && r.debtDir);
+}
+function contactDebtRecords(cid) {
+  return liveAll()
+    .filter((r) => r.cat === DEBT_CAT && r.debtContactId === cid)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1
+      : ((a.created_at || '') < (b.created_at || '') ? -1 : 1)));
+}
+function contactTotals(cid) {
+  let owed = 0, owe = 0;
+  for (const r of liveAll()) {
+    if (r.cat !== DEBT_CAT || r.debtContactId !== cid) continue;
+    if (r.debtDir === 'owed') owed -= r.amount;      // 借出 -，收回 +
+    else if (r.debtDir === 'owe') owe += r.amount;   // 借入 +，还款 -
+  }
+  return { owed: r2(Math.max(0, owed)), owe: r2(Math.max(0, owe)) };
+}
+// 欠别人的 / 别人欠我的总额：全部从流水算
+function oweLeft() {
+  let s = 0;
+  for (const r of liveAll()) if (r.cat === DEBT_CAT && r.debtDir === 'owe') s += r.amount;
+  return r2(Math.max(0, s));
+}
+function owedLeft() {
+  let s = 0;
+  for (const r of liveAll()) if (r.cat === DEBT_CAT && r.debtDir === 'owed') s -= r.amount;
+  return r2(Math.max(0, s));
+}
+function contactRows(opts) {
+  const includeSettled = !!(opts && opts.includeSettled);
+  const rows = debtContactsAll().map((c) => {
+    const recs = contactDebtRecords(c.id);
+    const t = contactTotals(c.id);
+    let due = '';
+    for (const r of recs) {
+      if (r.debtDue && (r.debtKind === '借出' || r.debtKind === '借入')) {
+        if (!due || r.debtDue < due) due = r.debtDue;
+      }
+    }
+    return { ...c, recs, owed: t.owed, owe: t.owe, dueDate: due,
+             done: t.owed <= 0.005 && t.owe <= 0.005 };
+  }).sort((a, b) => {
+    const ad = a.done ? 1 : 0, bd = b.done ? 1 : 0;
+    if (ad !== bd) return ad - bd;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hans-CN');
+  });
+  return includeSettled ? rows : rows.filter((x) => !x.done);
+}
+// 兼容旧函数名
+function debtRows() { return contactRows({ includeSettled: true }); }
+function debtsAll() { return []; }
+
+async function ensureDebtContact(name, note) {
+  const nm = String(name || '').trim();
+  if (!nm) return null;
+  const ex = debtContactsAll().find((c) => c.name === nm);
+  if (ex) return ex;
+  const now = nowISO();
+  const c = { id: uid(), name: nm, note: (note || '').trim(), created_at: now, updated_at: now, deleted: false };
+  await DB.put('debtContacts', c);
+  S.debtContacts = await DB.all('debtContacts');
+  return c;
+}
+
+/** 记一笔债务操作：kind = 借出 / 借入 / 收回 / 还款 */
+async function addDebtOp(o) {
+  const kind = o.kind;
+  const sign = (kind === '借出' || kind === '还款') ? -1 : 1;
+  const dir = (kind === '借出' || kind === '收回') ? 'owed' : 'owe';
+  const amt = Math.abs(r2(o.amount));
+  if (!(amt > 0) || !o.contactId) return null;
+  const c = debtContactById(o.contactId);
+  if (!c) return null;
+  const note = String(o.note || '').trim();
+  const text = note ? (kind + ' · ' + c.name + ' · ' + note) : (kind + ' · ' + c.name);
+  return addRecord({
+    date: o.date || todayISO(),
+    text,
+    amount: sign * amt,
+    cat: DEBT_CAT,
+    debtDir: dir,
+    debtKind: kind,
+    debtContactId: c.id,
+    debtDue: (kind === '借出' || kind === '借入') ? (o.dueDate || '') : '',
+    debtNote: note,
+  });
+}
+
+/** 结清后自动删除：把该对象下全部明细软删（余额为 0 时净现金影响为 0） */
+async function settleContactIfNeeded(cid) {
+  if (!S.debtAutoDelete) return false;
+  const t = contactTotals(cid);
+  if (t.owed > 0.005 || t.owe > 0.005) return false;
+  const recs = contactDebtRecords(cid);
+  const now = nowISO();
+  for (const r of recs) { r.deleted = true; r.updated_at = now; await DB.put('records', r); }
+  const c = (S.debtContacts || []).find((x) => x.id === cid);
+  if (c) { c.deleted = true; c.updated_at = now; await DB.put('debtContacts', c); }
+  S.debtContacts = await DB.all('debtContacts');
+  return true;
+}
+
 /* 花呗/小额贷欠了多少：用花呗花掉的 − 已经还掉的 */
 function creditDue() {
   let spend = 0, repay = 0;
@@ -467,56 +576,6 @@ function creditOverdue() {
   return r2(Math.max(0, sum - repaid));
 }
 
-/**
- * 所有「可以还的欠款」：花呗 + 每一笔借入。
- * 花呗不建实体（它是循环额度，不是一笔债），所以单独走 kind='credit'。
- */
-function debtTargets() {
-  const out = [];
-  out.push({ id: 'credit', name: CREDIT_PAY, left: creditDue(), kind: 'credit' });
-  for (const d of debtRows()) {
-    if (d.dir !== 'owe') continue;
-    out.push({ id: d.id, name: d.name, left: d.left, kind: 'debt', raw: d });
-  }
-  return out.filter((x) => x.kind === 'credit' || x.left > 0);
-}
-
-/**
- * 还一笔欠款 —— 借钱和花呗共用一个入口。
- * 效果：现金减少、欠款减少、**不进支出统计**。
- */
-async function repayDebt(target, amt, date, note) {
-  const v = Math.abs(Number(amt) || 0);
-  if (!(v > 0)) return null;
-  const d = date || todayISO();
-
-  if (target.kind === 'credit') {
-    // 花呗没有实体，靠流水反推：写一条 creditRepay
-    return addRecord({
-      date: d,
-      text: note || ('还 ' + CREDIT_PAY),
-      amount: -v,
-      cat: DEBT_CAT,
-      creditRepay: CREDIT_PAY,
-    });
-  }
-
-  // 借款：更新实体的 paid，再记流水
-  const row = target.raw || debtsAll().find((x) => x.id === target.id);
-  if (!row) return null;
-  const nd = { ...row, paid: r2(Math.min(row.amount, (row.paid || 0) + v)), updated_at: Date.now() };
-  await DB.put('debts', nd);
-  S.debts = await DB.all('debts');
-  return addRecord({
-    date: d,
-    text: note || ('还 · ' + row.name),
-    amount: -v,
-    cat: DEBT_CAT,
-    debtDir: 'owe',
-  });
-}
-
-// 净资产 = 现金 + 基金 − 花呗欠款 − 欠别人的 + 别人欠我的
 function netNow() { return r2(cashNow() + fundNow() - creditDue() - oweLeft() + owedLeft()); }
 
 function debtSpanText(d) {
@@ -525,6 +584,152 @@ function debtSpanText(d) {
   if (dd < 0) return `逾期 ${-dd} 天`;
   if (dd === 0) return '今天就到期';
   return `${dd} 天后到期`;
+}
+
+/**
+ * 所有「可以还的欠款」：花呗 + 欠别人的对象
+ * 花呗不建对象，单独走 kind='credit'。
+ */
+function debtTargets() {
+  const out = [];
+  out.push({ id: 'credit', name: CREDIT_PAY, left: creditDue(), kind: 'credit' });
+  for (const c of contactRows({ includeSettled: false })) {
+    if (c.owe > 0) out.push({ id: c.id, name: c.name, left: c.owe, kind: 'contact', raw: c });
+  }
+  return out.filter((x) => x.kind === 'credit' || x.left > 0);
+}
+
+/**
+ * 还一笔欠款（记账页「还欠款」用）
+ * 效果：现金减少、欠款减少、**不进支出统计**。
+ */
+async function repayDebt(target, amt, date, note) {
+  let v = Math.abs(Number(amt) || 0);
+  if (!(v > 0)) return null;
+  const d = date || todayISO();
+  if (target.kind === 'credit') {
+    const due = creditDue();
+    if (due <= 0) return null;
+    if (v > due) v = due;
+    return addRecord({
+      date: d,
+      text: note || ('还 ' + CREDIT_PAY),
+      amount: -v,
+      cat: DEBT_CAT,
+      creditRepay: CREDIT_PAY,
+    });
+  }
+  const c = debtContactById(target.id);
+  if (!c) return null;
+  const t = contactTotals(c.id);
+  if (t.owe <= 0) return null;
+  if (v > t.owe) v = t.owe;
+  const rec = await addRecord({
+    date: d,
+    text: note || ('还款 · ' + c.name),
+    amount: -v,
+    cat: DEBT_CAT,
+    debtDir: 'owe',
+    debtKind: '还款',
+    debtContactId: c.id,
+  });
+  await settleContactIfNeeded(c.id);
+  return rec;
+}
+
+/** 旧 debts 实体 + 无关联流水 → 对象模型（只跑一次） */
+async function migrateDebtModel() {
+  let done = null;
+  try { done = await DB.kvGet('debtModelV2'); } catch (e) {}
+  if (done) return;
+  S.debtContacts = (await DB.all('debtContacts')) || [];
+  const debts = (await DB.all('debts')) || [];
+  const byName = (n) => S.debtContacts.find((c) => !c.deleted && c.name === n);
+  const ensure = async (nm, note) => {
+    let name = String(nm || '').trim();
+    if (!name) name = '未命名';
+    const ex = byName(name);
+    if (ex) return ex;
+    const now = nowISO();
+    const c = { id: uid(), name, note: (note || '').trim(), created_at: now, updated_at: now, deleted: false };
+    await DB.put('debtContacts', c);
+    S.debtContacts.push(c);
+    return c;
+  };
+  for (const d of debts) if (d && d.name && !d.deleted) await ensure(d.name, '');
+  // 先给旧流水补 kind / 对象
+  for (const r of S.records) {
+    if (!r || r.deleted || r.cat !== DEBT_CAT || !r.debtDir || r.debtContactId) continue;
+    const kind = r.debtDir === 'owed'
+      ? (r.amount < 0 ? '借出' : '收回')
+      : (r.amount > 0 ? '借入' : '还款');
+    const m = String(r.text || '').match(/^(借入|借出|还款|还|收回)\s*·\s*(.+)$/);
+    let c = null;
+    if (m) {
+      const nm = m[2].trim();
+      c = byName(nm) || byName(nm.split(/\s*·\s*/)[0].trim());
+      if (!c) c = await ensure(nm.split(/\s*·\s*/)[0].trim(), '');
+    }
+    if (!c) {
+      const names = Array.from(new Set(debts.filter((d) => d && !d.deleted && d.dir === r.debtDir).map((d) => d.name).filter(Boolean)));
+      if (names.length === 1) c = await ensure(names[0], '');
+      else if (names.length) {
+        const abs = Math.abs(r.amount);
+        const d2 = debts.find((d) => d && !d.deleted && d.dir === r.debtDir
+          && (Math.abs(Number(d.amount) - abs) < 0.01 || Math.abs(Number(d.paid || 0) - abs) < 0.01));
+        if (d2) c = await ensure(d2.name, '');
+      }
+      if (!c && S.debtContacts.length === 1) c = S.debtContacts[0];
+      if (!c) c = await ensure('其他', '');
+    }
+    r.debtKind = kind;
+    r.debtContactId = c.id;
+    r.updated_at = r.updated_at || nowISO();
+    await DB.put('records', r);
+  }
+  // 老数据若连本金/还款流水都没有，补出来，保证升级后余额和旧账一致
+  const usedPrincipal = new Set();
+  for (const d of debts) {
+    if (!d || d.deleted || !d.name) continue;
+    const c = byName(d.name);
+    if (!c) continue;
+    const kind = d.dir === 'owed' ? '借出' : '借入';
+    const amt = Math.abs(Number(d.amount) || 0);
+    const match = S.records.find((r) => !r.deleted && !usedPrincipal.has(r.id) && r.cat === DEBT_CAT
+      && r.debtContactId === c.id && r.debtDir === d.dir && r.amount !== undefined
+      && Math.abs(Math.abs(r.amount) - amt) < 0.01 && ((r.amount > 0) === (d.dir === 'owe')));
+    if (match) usedPrincipal.add(match.id);
+    if (!match && amt > 0) {
+      const sign = d.dir === 'owed' ? -1 : 1;
+      const now = nowISO();
+      const rec = { id: uid(), date: d.startDate || todayISO(), text: kind + ' · ' + c.name,
+        amount: sign * amt, cat: DEBT_CAT, pool: '', aggregate: false, deleted: false,
+        created_at: now, updated_at: now, debtDir: d.dir, debtKind: kind,
+        debtContactId: c.id, debtDue: d.dueDate || '', debtNote: d.note || '' };
+      S.records.push(rec);
+      await DB.put('records', rec);
+    }
+    const paid = Number(d.paid) || 0;
+    if (paid > 0) {
+      const rk = d.dir === 'owed' ? '收回' : '还款';
+      const repayPositive = d.dir === 'owed';
+      const sum = S.records.filter((r) => !r.deleted && r.cat === DEBT_CAT && r.debtContactId === c.id
+        && r.debtDir === d.dir && ((r.amount > 0) === repayPositive))
+        .reduce((s, r) => s + Math.abs(r.amount), 0);
+      const diff = r2(paid - sum);
+      if (diff > 0.005) {
+        const sign = rk === '收回' ? 1 : -1;
+        const now = nowISO();
+        const rec = { id: uid(), date: d.startDate || todayISO(), text: rk + ' · ' + c.name,
+          amount: sign * diff, cat: DEBT_CAT, pool: '', aggregate: false, deleted: false,
+          created_at: now, updated_at: now, debtDir: d.dir, debtKind: rk, debtContactId: c.id };
+        S.records.push(rec);
+        await DB.put('records', rec);
+      }
+    }
+  }
+  S.records.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id < b.id ? -1 : 1)));
+  await DB.kvSet('debtModelV2', 1);
 }
 
 /* ============================================================

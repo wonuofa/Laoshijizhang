@@ -27,7 +27,9 @@ async function packUp(kind) {
     records: S.records.slice(),
     fund: S.fund.slice(),
     budget: S.budget,
-    cats: (S.customCats || []).slice()
+    cats: (S.customCats || []).slice(),
+    debtContacts: (S.debtContacts || []).slice(),
+    debtPrefs: { autoArchive: S.debtAutoArchive !== false, autoDelete: S.debtAutoDelete === true }
   };
 }
 
@@ -133,7 +135,7 @@ async function applyImport(doc) {
     if (!r || !r.id) continue;
     const cur = mine.get(r.id);
     if (!cur || (r.updated_at || '') > (cur.updated_at || '')) {
-      toWrite.push({
+      const rec = {
         id: r.id,
         date: r.date,
         text: r.text || '',
@@ -144,10 +146,36 @@ async function applyImport(doc) {
         deleted: !!r.deleted,
         created_at: r.created_at || nowISO(),
         updated_at: r.updated_at || nowISO()
-      });
+      };
+      // 这些是功能字段，备份/同步时必须原样带过来
+      for (const k of ['debtDir', 'debtKind', 'debtContactId', 'debtDue', 'debtNote',
+                       'refundOf', 'payWith', 'creditDueDate', 'creditRepay']) {
+        if (r[k] !== undefined && r[k] !== '') rec[k] = r[k];
+      }
+      toWrite.push(rec);
     }
   }
   if (toWrite.length) await DB.bulkPut('records', toWrite);
+
+  // 债务对象：按 id + updated_at 合并（新覆盖旧）
+  if (Array.isArray(doc.debtContacts) && doc.debtContacts.length) {
+    const curContacts = new Map((await DB.all('debtContacts')).map((c) => [c.id, c]));
+    const cw = [];
+    for (const c of doc.debtContacts) {
+      if (!c || !c.id) continue;
+      const oldC = curContacts.get(c.id);
+      if (!oldC || (c.updated_at || 0) > (oldC.updated_at || 0)) cw.push(c);
+    }
+    if (cw.length) await DB.bulkPut('debtContacts', cw);
+  }
+  if (doc.debtPrefs) {
+    if (typeof doc.debtPrefs.autoArchive === 'boolean') await DB.kvSet('debtAutoArchive', doc.debtPrefs.autoArchive);
+    if (typeof doc.debtPrefs.autoDelete === 'boolean') await DB.kvSet('debtAutoDelete', doc.debtPrefs.autoDelete);
+  }
+  // 旧备份里可能只有负债流水、没有对象关联：让 loadAll 里的迁移再跑一次
+  if (doc.records.some((r) => r && r.cat === '负债' && r.debtDir && !r.debtContactId)) {
+    await DB.kvSet('debtModelV2', 0);
+  }
 
   const fundMap = new Map(S.fund.map((f) => [f.date, f]));
   const fundAdd = [];
@@ -249,6 +277,8 @@ async function exportForAI() {
 
   const recs = liveRecords().slice().sort((a, b) =>
     (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const allRecs = liveAll().slice().sort((a, b) =>
+    (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
   const cash = cashNow();
   const locked = lockedByEvents();
@@ -260,8 +290,8 @@ async function exportForAI() {
   // 净资产要减掉花呗待还：花呗消费时现金没动，但钱确实已经欠出去了
   const net = r2(cash + fund - credit - owe + owed);
 
-  const d0 = recs.length ? recs[0].date : '—';
-  const d1 = recs.length ? recs[recs.length - 1].date : '—';
+  const d0 = allRecs.length ? allRecs[0].date : '—';
+  const d1 = allRecs.length ? allRecs[allRecs.length - 1].date : '—';
 
   // ---- 按月：收入只认「分类=收入」，不认金额正负 ----
   const byM = {};
@@ -298,7 +328,7 @@ async function exportForAI() {
   L.push('');
   L.push(`导出时间：${nowStr}`);
   L.push(`App 版本：${window.APP_VERSION || '?'} · 内容版本：${window.APP_BUILTIN || '内置'}`);
-  L.push(`记录范围：${d0} — ${d1}，共 ${recs.length} 条`);
+  L.push(`记录范围：${d0} — ${d1}，共 ${allRecs.length} 条（含负债流水 ${allRecs.length - recs.length} 条）`);
   L.push('');
   L.push('> **给分析者**：先读「口径」，再看数字。只拿金额正负判断收支会算错。');
   L.push('');
@@ -317,6 +347,7 @@ async function exportForAI() {
   L.push('10. `_adjust` 是当年补差额的一条调整记录，可忽略但不含在正常分类里。');
   L.push('11. 明细里有「付款」一列：`花呗` 的支出没动现金（只形成欠款），其余都是现金流出。');
   L.push('12. 本文件**不含**：手上没记的现金、未来的计划、家里的其他资助。');
+  L.push('13. **负债**分类（借入/借出/收回/还款）计入现金和全量明细，**不计入**每月收支、分类合计。');
   L.push('');
 
   L.push('## 二、当前状态（导出这一刻）');
@@ -413,12 +444,14 @@ async function exportForAI() {
 
   L.push('## 九、债务');
   L.push('');
-  const dr = debtRows();
+  const dr = contactRows({ includeSettled: true });
   if (dr.length) {
-    L.push('| 方向 | 名称 | 本金 | 已还/已收 | 待还/待收 | 约定日期 |');
-    L.push('|---|---|---|---|---|---|');
-    for (const d of dr) {
-      L.push(`| ${d.dir === 'owe' ? '我欠' : '借出'} | ${cellAI(d.name)} | ${fmAI(d.amount)} | ${fmAI(d.paid || 0)} | ${fmAI(d.left)} | ${cellAI(d.dueDate)} |`);
+    L.push('按对象归纳；明细见第十一节里分类=负债的行。');
+    L.push('');
+    L.push('| 对象 | 待收 | 待还 | 明细笔数 | 备注 |');
+    L.push('|---|---|---|---|---|');
+    for (const c of dr) {
+      L.push(`| ${cellAI(c.name)} | ${fmAI(c.owed)} | ${fmAI(c.owe)} | ${c.recs.length} | ${cellAI(c.note)} |`);
     }
   } else {
     L.push('（没有借入借出）');
@@ -439,13 +472,13 @@ async function exportForAI() {
   }
   L.push('');
 
-  L.push(`## 十一、全量明细（${recs.length} 条）`);
+  L.push(`## 十一、全量明细（${allRecs.length} 条）`);
   L.push('');
-  L.push('金额带符号：负数是支出，正数是收入或退款。');
+  L.push('金额带符号：负数是支出/借出/还款，正数是收入/退款/借入/收回。分类=负债的行只动现金、不计收支。');
   L.push('');
   L.push('| 日期 | 金额 | 分类 | 付款 | 归属活动 | 类型 | 备注 |');
   L.push('|---|---|---|---|---|---|---|');
-  for (const r of recs) {
+  for (const r of allRecs) {
     L.push(`| ${r.date} | ${fmAI(r.amount)} | ${cellAI(r.cat)} | ${cellAI(r.payWith || '银行卡')} | ${cellAI(poolName(r.pool))} | ${r.aggregate ? '日汇总' : '逐笔'} | ${cellAI(r.text)} |`);
   }
   L.push('');

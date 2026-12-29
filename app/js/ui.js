@@ -16,6 +16,11 @@ const UI = (() => {
   function toggleFxList(id) {
     if (fxOpen.has(id)) fxOpen.delete(id); else fxOpen.add(id);
   }
+  // 债务对象卡片的明细折叠状态
+  const debtOpen = new Set();
+  function toggleDebtList(id) {
+    if (debtOpen.has(id)) debtOpen.delete(id); else debtOpen.add(id);
+  }
 
   let toastT = 0;
   function toast(msg, err) {
@@ -352,7 +357,7 @@ const UI = (() => {
       return;
     }
     box.innerHTML = days.map((d) => {
-      const out = -(d.items.filter((r) => r.cat !== '收入' && r.amount < 0)
+      const out = -(d.items.filter((r) => r.cat !== '收入' && r.cat !== '负债' && r.cat !== '还欠款' && r.amount < 0)
         .reduce((s, x) => s + x.amount, 0));
       return `<div class="day">
         <div class="day-h"><b>${dayLabel(d.date)}</b><span class="sum">${out > 0 ? '支出 ' + money2(out) : '—'}</span></div>
@@ -1069,8 +1074,8 @@ const UI = (() => {
       </div>`;
     }).join('') : '<div class="empty">还没填收入</div>';
 
-    // 债务：借入（我欠别人）红、借出（别人欠我）蓝
-    const rows = debtRows();
+    // 债务：按对象（对方）归纳，一个对象一张卡；明细就是它下面的借出/收回/借入/还款流水
+    const rows = contactRows({ includeSettled: S.debtAutoArchive === false });
     const owe = oweLeft(), owed = owedLeft();
     const credit = creditDue();
     const bits = [];
@@ -1089,28 +1094,49 @@ const UI = (() => {
       evNote.hidden = !(lk > 0);
     }
     // 花呗不在这里出现 —— 它是记账时的一个付款方式，去明细里看
-    $('#bgDebts').innerHTML = (rows.length ? rows.map((d) => {
-      const isOwe = d.dir === 'owe';
-      const color = isOwe ? 'var(--red)' : '#2563eb';
-      const due = debtSpanText(d);
+    $('#bgDebts').innerHTML = (rows.length ? rows.map((c) => {
+      const open = debtOpen.has(c.id);
+      const due = c.dueDate ? debtSpanText({ dueDate: c.dueDate }) : '';
       const overdue = due.indexOf('逾期') === 0;
-      return `<div class="debt-card${isOwe ? '' : ' owed'}">
+      const badge = c.owed > 0 ? (c.owe > 0 ? '往来' : '借出') : (c.owe > 0 ? '我欠' : '已结清');
+      const badgeColor = c.owed > 0 && !(c.owe > 0) ? '#2563eb' : (c.owe > 0 ? 'var(--red)' : 'var(--txt3)');
+      const recs = c.recs.slice().reverse();
+      const detail = recs.map((r) => {
+        const k = r.debtKind || (r.debtDir === 'owed' ? (r.amount < 0 ? '借出' : '收回') : (r.amount > 0 ? '借入' : '还款'));
+        const pos = r.amount > 0;
+        return `<div class="dbt-rec">
+          <span class="d">${esc(String(r.date || '').slice(5))}</span>
+          <span class="t">${esc(k)}${r.debtNote ? ' · ' + esc(r.debtNote) : ''}${r.debtDue ? ' · 约定 ' + esc(r.debtDue) : ''}</span>
+          <span class="a${pos ? ' pos' : ''}">${pos ? '+' : '−'}${money(Math.abs(r.amount))}</span>
+          <button class="mini" data-act="debtop-edit" data-id="${r.id}" data-cid="${c.id}">改</button>
+          <button class="mini" data-act="debtop-del" data-id="${r.id}" data-cid="${c.id}">删</button>
+        </div>`;
+      }).join('');
+      const fold = `<button class="ev-fold" data-act="debt-list" data-id="${c.id}" aria-expanded="${open}">
+          <span>明细 ${c.recs.length} 笔</span>
+          <svg class="arw" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>` + (open
+          ? `<div class="ev-list debt-list">${detail || '<div class="ev-empty">还没有记过这一项</div>'}</div>`
+          : '');
+      return `<div class="debt-card">
         <div class="dc-top">
-          <span class="dc-dir" style="background:${color}">${isOwe ? '我欠' : '借出'}</span>
-          <span class="dc-name">${esc(d.name)}</span>
+          <span class="dc-dir" style="background:${badgeColor}">${badge}</span>
+          <span class="dc-name">${esc(c.name)}</span>
           ${due ? `<span class="dc-due${overdue ? ' over' : ''}">${esc(due)}</span>` : ''}
         </div>
         <div class="dc-num">
-          <b style="color:${color}">${money(d.left)}</b>
-          <span class="dc-unit">${isOwe ? '待还' : '待收'}</span>
+          ${c.owed > 0 ? `<b style="color:#2563eb">${money(c.owed)}</b><span class="dc-unit">待收</span>` : ''}
+          ${c.owe > 0 ? `<b style="color:var(--red)">${money(c.owe)}</b><span class="dc-unit">待还</span>` : ''}
+          ${c.done ? `<b style="color:var(--txt3)">0</b><span class="dc-unit">已结清</span>` : ''}
         </div>
-        <div class="dc-bar"><i style="width:${Math.max(2, Math.min(100, d.pct))}%;background:${color}"></i></div>
-        <div class="dc-sub">本金 ${money(d.amount)}${d.paid > 0 ? ` · ${isOwe ? '已还' : '已收'} ${money(d.paid)}` : ''}${d.dueDate ? ` · 约定 ${esc(d.dueDate)}` : ''}</div>
-        ${d.note ? `<div class="dc-note">${esc(d.note)}</div>` : ''}
+        ${c.note ? `<div class="dc-note">${esc(c.note)}</div>` : ''}
+        ${fold}
         <div class="acts">
-          <button class="mini pri" data-act="debt-repay" data-id="${d.id}">${isOwe ? '还一笔' : '收回一笔'}</button>
-          <button class="mini" data-act="debt-edit" data-id="${d.id}">改</button>
-          <button class="mini" data-act="debt-del" data-id="${d.id}">删</button>
+          <button class="mini" data-act="debt-new" data-id="${c.id}" data-kind="借出">借出</button>
+          <button class="mini" data-act="debt-new" data-id="${c.id}" data-kind="借入">借入</button>
+          ${c.owed > 0 ? `<button class="mini pri" data-act="debt-repay" data-id="${c.id}" data-kind="收回">收回一笔</button>` : ''}
+          ${c.owe > 0 ? `<button class="mini pri" data-act="debt-repay" data-id="${c.id}" data-kind="还款">还一笔</button>` : ''}
+          <button class="mini" data-act="debt-edit" data-id="${c.id}">修改</button>
         </div>
       </div>`;
     }).join('') : (credit > 0 ? '' : '<div class="empty" style="line-height:1.8">没有借款<br><span style="font-size:12px">借了钱、借出去钱、或用花呗付过，都会出现在这里</span></div>'));
@@ -1154,6 +1180,10 @@ const UI = (() => {
 
     const tmD = $('#setTermsD');
     if (tmD) tmD.textContent = TERMS[S.terms].name;
+    const daD = $('#setDebtArchiveD');
+    if (daD) daD.textContent = S.debtAutoArchive !== false ? '开 · 结清后从列表收起' : '关 · 已结清也留着';
+    const ddD = $('#setDebtAutoDelD');
+    if (ddD) ddD.textContent = S.debtAutoDelete === true ? '开 · 结清后删掉明细' : '关 · 保留明细';
     const op = S.opening || {};
     const opD = $('#setOpeningD');
     if (opD) opD.textContent = `${op.date || '—'} · 现金 ${money(op.cash || 0)} · 基金 ${money(op.fund || 0)}`;
@@ -1275,6 +1305,7 @@ const UI = (() => {
     $, $$, toast, esc, dayLabel, ymLabel,
     renderKPI, renderChips, renderDays, renderCharts, renderBudget,
     renderSettings, renderAll, switchView, openSheet, closeSheet, rowHTML, renderSmsBanner, renderRefund, renderPay, renderRepay, renderCreditDue,
-           applyMode, applyBg, setPreviewBg, renderStockTop, startStockPlay, stopPlay, toggleEvList, toggleFxList
+           applyMode, applyBg, setPreviewBg, renderStockTop, startStockPlay, stopPlay, toggleEvList, toggleFxList,
+           toggleDebtList
   };
 })();
