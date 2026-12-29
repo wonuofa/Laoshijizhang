@@ -954,6 +954,7 @@
       if (!el) return;
       const { act, id } = el.dataset;
       if (act === 'debt-list') { UI.toggleDebtList(id); UI.renderBudget(); return; }
+      if (act === 'debt-open') { openDebtContactSheet(id); return; }
       if (act === 'debt-new') { openDebtOpSheet(id, el.dataset.kind || '借出', null); return; }
       if (act === 'debt-repay') { openDebtSettleSheet(id, el.dataset.kind || '收回'); return; }
       if (act === 'debt-edit') { openDebtContactEditSheet(id); return; }
@@ -2448,6 +2449,16 @@
     return r.amount > 0 ? '借入' : '还款';
   }
 
+  /** 小图标（债务弹窗用，统一描边，不依赖字体） */
+  const DSH_X = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+  const DSH_OUT = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11L11 5M6.2 5H11v4.8"/></svg>';
+  const DSH_IN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 5L5 11M9.8 11H5V6.2"/></svg>';
+  function debtInitial(name) {
+    const t = String(name || '').trim();
+    return t ? Array.from(t)[0] : '?';
+  }
+  function debtDirCls(kind) { return DEBT_META[kind] && DEBT_META[kind].dir === 'owe' ? 'owe' : 'owed'; }
+
   /** 新建 / 修改一笔借款或借出（借出↔借入、收回↔还款之间可以改方向） */
   function openDebtOpSheet(cid, kind, rec) {
     const editing = !!rec;
@@ -2456,53 +2467,93 @@
       if (!rec.debtContactId) { UI.toast('这笔历史流水还没关联对象'); return; }
       kind = debtKindOf(rec);
     }
+    const contact = c0 || (editing ? debtContactById(rec.debtContactId) : null);
     let curKind = kind || '借出';
-    const isPrincipal = curKind === '借出' || curKind === '借入';
-    const others = debtContactsAll().filter((c) => c.id !== cid);
-    const pair = isPrincipal ? ['借出', '借入'] : ['收回', '还款'];
+    const others = debtContactsAll().filter((x) => !contact || x.id !== contact.id);
+    const pair = ['借出', '借入'];
+    const settlePair = ['收回', '还款'];
+    const isPrincipal = () => curKind === '借出' || curKind === '借入';
     const paint = () => {
-      $$('#sheetIn [data-k]').forEach((b) => {
-        const on = b.dataset.k === curKind;
-        b.classList.toggle('pri', on);
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
+      $$('#sheetIn [data-k]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === curKind ? 'true' : 'false'));
       const h = $('#dKindHint'); if (h) h.textContent = DEBT_META[curKind].hint;
+      const av = $('#dAv'); if (av) av.className = 'dsh-av ' + debtDirCls(curKind);
+      const seg = $('#dKindSeg');
+      if (seg) {
+        const ks = isPrincipal() ? pair : settlePair;
+        if (seg.dataset.ks !== ks.join(',')) {
+          seg.dataset.ks = ks.join(',');
+          seg.innerHTML = ks.map((k) => `<button type="button" data-k="${k}">${k}</button>`).join('');
+          $$('#sheetIn [data-k]').forEach((b) => { b.onclick = () => { curKind = b.dataset.k; paint(); syncDue(); }; });
+        }
+      }
     };
+    const syncDue = () => {
+      const principal = isPrincipal();
+      const row = $('#dDueRow'); if (row) row.hidden = !principal;
+      const dates = $('#dDates'); if (dates) dates.classList.toggle('single', !principal);
+    };
+    const principalAtStart = curKind === '借出' || curKind === '借入';
     UI.openSheet(`
-      <h3>${editing ? '改这笔' : (c0 ? '记一笔 · ' + UI.esc(c0.name) : '新的借款 / 借出')}</h3>
-      ${editing || c0 ? `<div class="sm" style="color:var(--txt3);margin:-4px 0 10px">对方：<b style="color:var(--txt)">${UI.esc(c0 ? c0.name : (debtContactById(rec.debtContactId) || {}).name || '')}</b></div>` : `
-        <div class="field"><label>对方（对象）</label>
-          <input id="dName" list="dContactList" placeholder="比如：李 / 萧" autocomplete="off">
-          <datalist id="dContactList">${others.map((c) => `<option value="${UI.esc(c.name)}"></option>`).join('')}</datalist>
-          ${others.length ? `<div class="chips" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${others.map((c) => `<button class="chip" type="button" data-pick="${UI.esc(c.name)}">${UI.esc(c.name)}</button>`).join('')}</div>` : ''}
-        </div>`}
-      <div class="frow"><label>方向</label>
-        <div style="display:flex;gap:8px">
-          ${pair.map((k) => `<button class="mini" type="button" data-k="${k}">${k}</button>`).join('')}
-        </div></div>
-      <div class="sm" id="dKindHint" style="color:var(--txt3);margin:-4px 0 10px"></div>
-      <div class="frow"><label>金额</label><input id="dAmt" type="number" inputmode="decimal" value="${editing ? r2(Math.abs(rec.amount)) : ''}" placeholder="0"></div>
-      <div class="frow"><label>日期</label><input id="dStart" type="date" value="${editing ? rec.date : todayISO()}"></div>
-      <div class="frow" id="dDueRow"><label>约定还清（可不填）</label><input id="dDue" type="date" value="${editing ? (rec.debtDue || '') : ''}"></div>
-      <div class="frow"><label>备注（可不填）</label><input id="dNote" value="${editing ? UI.esc(rec.debtNote || '') : ''}" placeholder="为什么借 / 怎么还"></div>
-      <div class="acts">
-        <button class="btn pri" id="dSave">保存</button>
-        <button class="btn ghost" id="dCancel">取消</button>
+      <div class="dsh-form">
+        <div class="dsh-head">
+          <span class="dsh-av ${debtDirCls(curKind)}" id="dAv">${UI.esc(contact ? debtInitial(contact.name) : '新')}</span>
+          <div class="dsh-tt">
+            <div class="dsh-name">${editing ? '改这笔' : '记一笔'}${contact ? ' · ' + UI.esc(contact.name) : ''}</div>
+            <div class="dsh-sub">${editing ? '改完账本和现金一起变' : (contact ? '选方向和金额，记完就生效' : '先填对方，同名会归到一个对象')}</div>
+          </div>
+          <button class="dsh-x" id="dCancel" aria-label="关闭">${DSH_X}</button>
+        </div>
+        ${!editing && !contact ? `
+          <div class="field"><label>对方（对象）</label>
+            <input id="dName" list="dContactList" placeholder="比如：李 / 萧" autocomplete="off">
+            <datalist id="dContactList">${others.map((x) => `<option value="${UI.esc(x.name)}"></option>`).join('')}</datalist>
+            ${others.length ? `<div class="dsh-picks">${others.map((x) => `<button class="chip" type="button" data-pick="${UI.esc(x.name)}" aria-pressed="false">${UI.esc(x.name)}</button>`).join('')}</div>` : ''}
+          </div>` : ''}
+        <div class="field"><label>方向</label>
+          <div class="seg" id="dKindSeg" data-ks="${(principalAtStart ? pair : settlePair).join(',')}">
+            ${(principalAtStart ? pair : settlePair).map((k) => `<button type="button" data-k="${k}" aria-pressed="${k === curKind}">${k}</button>`).join('')}
+          </div>
+          <div class="dsh-hint" id="dKindHint">${DEBT_META[curKind].hint}</div>
+        </div>
+        <div class="field"><label>金额</label>
+          <div class="dsh-amt"><b>¥</b><input id="dAmt" type="number" inputmode="decimal" value="${editing ? r2(Math.abs(rec.amount)) : ''}" placeholder="0"></div>
+        </div>
+        <div class="two" id="dDates">
+          <div class="field"><label>日期</label><input id="dStart" type="date" value="${editing ? rec.date : todayISO()}"></div>
+          <div class="field" id="dDueRow"><label>约定还清</label><input id="dDue" type="date" value="${editing ? (rec.debtDue || '') : ''}"></div>
+        </div>
+        <div class="field"><label>备注（可不填）</label><input id="dNote" value="${editing ? UI.esc(rec.debtNote || '') : ''}" placeholder="为什么借 / 怎么还"></div>
+        <button class="btn" id="dSave">${editing ? '保存' : '记下'}</button>
       </div>
     `);
-    const syncDue = () => { const row = $('#dDueRow'); if (row) row.style.display = (curKind === '借出' || curKind === '借入') ? '' : 'none'; };
+    const syncPicks = () => {
+      const v = (($('#dName') && $('#dName').value) || '').trim();
+      $$('#sheetIn [data-pick]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.pick === v ? 'true' : 'false'));
+    };
+    const bindKind = () => {
+      $$('#sheetIn [data-k]').forEach((b) => {
+        b.onclick = () => { curKind = b.dataset.k; paint(); syncDue(); };
+      });
+    };
+    bindKind();
     paint(); syncDue();
-    $$('#sheetIn [data-k]').forEach((b) => {
-      b.onclick = () => { curKind = b.dataset.k; paint(); syncDue(); };
-    });
     $$('#sheetIn [data-pick]').forEach((b) => {
-      b.onclick = () => { const inp = $('#dName'); if (inp) inp.value = b.dataset.pick; };
+      b.onclick = () => {
+        const inp = $('#dName'); if (inp) inp.value = b.dataset.pick;
+        syncPicks();
+        const av = $('#dAv'); if (av) av.textContent = debtInitial(b.dataset.pick);
+      };
+    });
+    const nmInp = $('#dName');
+    if (nmInp) nmInp.addEventListener('input', () => {
+      syncPicks();
+      const av = $('#dAv'); if (av) av.textContent = debtInitial(nmInp.value || '新');
     });
     $('#dCancel').onclick = UI.closeSheet;
     $('#dSave').onclick = async () => {
-      let c = c0;
+      let c = contact;
       if (!editing && !c) {
-        const nm = ($('#dName') && $('#dName').value || '').trim();
+        const nm = (($('#dName') && $('#dName').value) || '').trim();
         if (!nm) { UI.toast('写个对方的名字', true); return; }
         c = await ensureDebtContact(nm);
         if (!c) { UI.toast('名字不对', true); return; }
@@ -2548,20 +2599,40 @@
     const t = contactTotals(cid);
     const left = r2(kind === '收回' ? t.owed : t.owe);
     if (!(left > 0)) { UI.toast('这笔已经结清了'); return; }
+    const isIn = kind === '收回';
+    const cls = isIn ? 'owed' : 'owe';
     UI.openSheet(`
-      <h3>${kind}一笔 · ${UI.esc(c.name)}</h3>
-      <div class="sm" style="color:var(--txt3);margin:-4px 0 10px">可${kind} ${money(left)}</div>
-      <div class="frow"><label>金额</label><input id="rAmt" type="number" inputmode="decimal" value="${left}" placeholder="0"></div>
-      <div class="frow"><label>日期</label><input id="rDate" type="date" value="${todayISO()}"></div>
-      <div class="frow"><label>备注（可不填）</label><input id="rNote" placeholder="比如：微信还了一半"></div>
-      <div class="acts">
-        <button class="btn pri" id="rSave">记账</button>
-        <button class="btn ghost" id="rCancel">取消</button>
-      </div>
-      <div class="sm" style="color:var(--txt3);line-height:1.6;margin-top:10px">
-        会同时记一笔账本流水（分类是「负债」），不计入本月收支，只动现金。
+      <div class="dsh-form">
+        <div class="dsh-head">
+          <span class="dsh-av ${cls}">${UI.esc(debtInitial(c.name))}</span>
+          <div class="dsh-tt">
+            <div class="dsh-name">${kind}一笔 · ${UI.esc(c.name)}</div>
+            <div class="dsh-sub">${isIn ? '对方还你，现金回来' : '你还对方，现金出去'}</div>
+          </div>
+          <button class="dsh-x" id="rCancel" aria-label="关闭">${DSH_X}</button>
+        </div>
+        <div class="dsh-hero ${cls}">
+          <div class="dsh-hlb">${isIn ? '这次收回' : '这次还'} <span>最多 ${money(left)}</span></div>
+          <div class="dsh-amt"><b>¥</b><input id="rAmt" type="number" inputmode="decimal" value="${left}" placeholder="0"></div>
+        </div>
+        <div class="dsh-prev" id="rPrev"></div>
+        <div class="field"><label>日期</label><input id="rDate" type="date" value="${todayISO()}"></div>
+        <div class="field"><label>备注（可不填）</label><input id="rNote" placeholder="比如：微信还了一半"></div>
+        <button class="btn" id="rSave">${isIn ? '记下收回' : '记下还款'}</button>
+        <div class="dsh-foot-note">会记一笔账本流水，只动现金，不计入本月收支</div>
       </div>
     `);
+    const upd = () => {
+      const el = $('#rPrev'); if (!el) return;
+      const v = parseAmt($('#rAmt').value);
+      if (!isFinite(v) || !(v > 0)) { el.textContent = ''; return; }
+      const rem = r2(left - v);
+      if (rem > 0.005) el.innerHTML = `之后还剩 <b>${money(rem)}</b>`;
+      else if (rem >= -0.005) el.innerHTML = '刚好结清 · 对象会从列表收起';
+      else el.innerHTML = `<span style="color:var(--red)">超过可${kind}的 ${money(left)}</span>`;
+    };
+    $('#rAmt').addEventListener('input', upd);
+    upd();
     $('#rCancel').onclick = UI.closeSheet;
     $('#rSave').onclick = async () => {
       const amt = parseAmt($('#rAmt').value);
@@ -2578,39 +2649,69 @@
     };
   }
 
-  /** 从首页「借钱 / 还钱」点进一个对象：看余额、明细、直接操作 */
+  /** 从预算页卡片 / 首页「借钱还钱」点进一个对象：看余额、明细、直接操作 */
   function openDebtContactSheet(cid) {
     const c = contactRows({ includeSettled: true }).find((x) => x.id === cid);
     if (!c) return;
     const recs = c.recs.slice().reverse();
+    const both = c.owed > 0 && c.owe > 0;
+    const heroCls = both ? 'both' : (c.owed > 0 ? 'owed' : (c.owe > 0 ? 'owe' : 'done'));
+    const avCls = both ? '' : (c.owed > 0 ? 'owed' : (c.owe > 0 ? 'owe' : ''));
+    let hero = '';
+    if (both) {
+      hero = `<div><div class="dsh-hlb">待收 <span>别人欠我</span></div><div class="dsh-hv owed">${money(c.owed)}</div></div>
+        <div><div class="dsh-hlb">待还 <span>我欠别人</span></div><div class="dsh-hv owe">${money(c.owe)}</div></div>`;
+    } else if (c.owed > 0) {
+      hero = `<div class="dsh-hlb">待收 <span>别人欠我</span></div><div class="dsh-hv owed">${money(c.owed)}</div>`;
+    } else if (c.owe > 0) {
+      hero = `<div class="dsh-hlb">待还 <span>我欠别人</span></div><div class="dsh-hv owe">${money(c.owe)}</div>`;
+    } else {
+      hero = `<div class="dsh-hlb">已结清</div><div class="dsh-hv">${money(0)}</div>`;
+    }
+    if (c.note) hero += `<div class="dsh-note">${UI.esc(c.note)}</div>`;
+    const pri = [];
+    if (c.owed > 0) pri.push(`<button class="dsh-b pri" data-dact="settle" data-kind="收回">收回一笔</button>`);
+    if (c.owe > 0) pri.push(`<button class="dsh-b pri" data-dact="settle" data-kind="还款">还一笔</button>`);
+    const btns = `<div class="dsh-btns">
+        ${pri.length ? `<div class="dsh-acts">${pri.join('')}</div>` : ''}
+        <div class="dsh-acts">
+          <button class="dsh-b" data-dact="new" data-kind="借出">＋ 借出一笔</button>
+          <button class="dsh-b" data-dact="new" data-kind="借入">＋ 借入一笔</button>
+        </div>
+      </div>`;
     const detail = recs.map((r) => {
       const k = debtKindOf(r);
       const pos = r.amount > 0;
-      return `<div class="dbt-rec">
-        <span class="d">${UI.esc(String(r.date || '').slice(5))}</span>
-        <span class="t">${UI.esc(k)}${r.debtNote ? ' · ' + UI.esc(r.debtNote) : ''}${r.debtDue ? ' · 约定 ' + UI.esc(r.debtDue) : ''}</span>
-        <span class="a${pos ? ' pos' : ''}">${pos ? '+' : '−'}${money(Math.abs(r.amount))}</span>
-        <button class="mini" data-dact="op-edit" data-id="${r.id}">改</button>
-        <button class="mini" data-dact="op-del" data-id="${r.id}">删</button>
+      const bits = [String(r.date || '').slice(5)];
+      if (r.debtNote) bits.push(r.debtNote);
+      if (r.debtDue) bits.push('约定 ' + r.debtDue);
+      return `<div class="dsh-item">
+        <span class="dsh-ico ${pos ? 'in' : 'out'}">${pos ? DSH_IN : DSH_OUT}</span>
+        <div class="dsh-im">
+          <div class="dsh-it">${UI.esc(k)}</div>
+          <div class="dsh-ib">${UI.esc(bits.join(' · '))}</div>
+        </div>
+        <span class="dsh-ia${pos ? ' in' : ''}">${pos ? '+' : '−'}${money(Math.abs(r.amount))}</span>
+        <button class="dsh-op" data-dact="op-edit" data-id="${r.id}">改</button>
+        <button class="dsh-op del" data-dact="op-del" data-id="${r.id}">删</button>
       </div>`;
     }).join('');
     UI.openSheet(`
-      <h3>${UI.esc(c.name)}</h3>
-      <div class="sm" style="color:var(--txt3);margin:-4px 0 12px;line-height:1.7">
-        ${c.owed > 0 ? `待收 <b style="color:#2563eb">${money(c.owed)}</b>　` : ''}
-        ${c.owe > 0 ? `待还 <b style="color:var(--red)">${money(c.owe)}</b>　` : ''}
-        ${c.done ? '已结清' : ''}
-        ${c.note ? `<br>${UI.esc(c.note)}` : ''}
+      <div class="dsh">
+        <div class="dsh-head">
+          <span class="dsh-av ${avCls}">${UI.esc(debtInitial(c.name))}</span>
+          <div class="dsh-tt">
+            <div class="dsh-name">${UI.esc(c.name)}</div>
+            <div class="dsh-sub">${c.recs.length} 笔明细${c.done ? ' · 已结清' : ''}</div>
+          </div>
+          <button class="dsh-x" id="dcClose" aria-label="关闭">${DSH_X}</button>
+        </div>
+        <div class="dsh-hero ${heroCls}">${hero}</div>
+        ${btns}
+        <div class="dsh-sec"><b>明细</b><span class="dsh-n">${c.recs.length} 笔</span></div>
+        <div class="dsh-list">${detail || '<div class="ev-empty">还没有记过这一项</div>'}</div>
+        <button class="dsh-link" data-dact="edit">修改名字 / 备注</button>
       </div>
-      <div class="acts" style="flex-wrap:wrap">
-        <button class="mini" data-dact="new" data-kind="借出">借出一笔</button>
-        <button class="mini" data-dact="new" data-kind="借入">借入一笔</button>
-        ${c.owed > 0 ? `<button class="mini pri" data-dact="settle" data-kind="收回">收回一笔</button>` : ''}
-        ${c.owe > 0 ? `<button class="mini pri" data-dact="settle" data-kind="还款">还一笔</button>` : ''}
-        <button class="mini" data-dact="edit">修改对象</button>
-      </div>
-      <div class="ev-list debt-list" style="margin-top:10px">${detail || '<div class="ev-empty">还没有明细</div>'}</div>
-      <button class="btn ghost" id="dcClose" style="margin-top:12px">关闭</button>
     `);
     $('#dcClose').onclick = UI.closeSheet;
     $$('#sheetIn [data-dact]').forEach((el) => {
@@ -2645,16 +2746,20 @@
     if (!c) return;
     const n = contactDebtRecords(cid).length;
     UI.openSheet(`
-      <h3>修改对象</h3>
-      <div class="frow"><label>对方名字</label><input id="cName" value="${UI.esc(c.name)}"></div>
-      <div class="frow"><label>备注</label><input id="cNote" value="${UI.esc(c.note || '')}" placeholder="可不填"></div>
-      <div class="acts">
-        <button class="btn pri" id="cSave">保存</button>
-        <button class="btn ghost" id="cCancel">取消</button>
-      </div>
-      <button class="btn danger" id="cDel" style="margin-top:10px">删除对象和名下 ${n} 笔明细</button>
-      <div class="sm" style="color:var(--txt3);line-height:1.6;margin-top:8px">
-        删除会连同这个对象下的借款/还款流水一起删除，现金会按实际记录恢复。
+      <div class="dsh-form">
+        <div class="dsh-head">
+          <span class="dsh-av">${UI.esc(debtInitial(c.name))}</span>
+          <div class="dsh-tt">
+            <div class="dsh-name">修改对象</div>
+            <div class="dsh-sub">${n} 笔明细 · 改名会同步到每笔流水</div>
+          </div>
+          <button class="dsh-x" id="cCancel" aria-label="关闭">${DSH_X}</button>
+        </div>
+        <div class="field"><label>对方名字</label><input id="cName" value="${UI.esc(c.name)}" placeholder="比如：李 / 萧"></div>
+        <div class="field"><label>备注（可不填）</label><input id="cNote" value="${UI.esc(c.note || '')}" placeholder="比如：大学同学 / 之前借过"></div>
+        <button class="btn" id="cSave">保存</button>
+        <button class="dsh-danger" id="cDel">删除对象和名下 ${n} 笔明细</button>
+        <div class="dsh-foot-note">删除会连同这个对象下的借款 / 还款流水一起删除，现金会按实际记录恢复。</div>
       </div>
     `);
     $('#cCancel').onclick = UI.closeSheet;

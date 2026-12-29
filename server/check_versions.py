@@ -56,9 +56,9 @@ def main():
     elif b[:3] != a:
         errs.append('内容包(%s) 前三段 ≠ App(%s) —— 这个包是给别的 App 版本用的' % (bundle, app_v))
 
-    # ④ 热更号 >= 1
-    if len(b) == 4 and b[3] < 1:
-        errs.append('热更号必须 ≥ 1，现在是 %d' % b[3])
+    # ④ 热更号 >= 0（冷更后第四段从 0 起：1.3.7.0）
+    if len(b) == 4 and b[3] < 0:
+        errs.append('热更号必须 ≥ 0，现在是 %d' % b[3])
 
     if errs:
         print('  ✗ 不符合规则：')

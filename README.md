@@ -45,7 +45,7 @@
 
 去 **[Releases](https://github.com/wonuofa/Laoshijizhang/releases/latest)** 下载：
 
-- **`Laoshijizhang-v1.3.6.apk`** —— 安卓安装包（App 1.3.6，内置内容 1.3.6.15；允许未知来源安装；已接入作者更新通道，可收热更/冷更）
+- **`Laoshijizhang-v1.3.7.apk`** —— 安卓安装包（App 1.3.7，内置内容 1.3.7.0；允许未知来源安装；已接入作者更新通道，可收热更/冷更）
 - **`Laoshijizhang-single.html`** —— 单文件网页版（电脑/手机浏览器直接打开，不需要服务器；无自动更新）
 
 ### 自己改、自己部署
