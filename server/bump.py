@@ -4,7 +4,7 @@
 每次热更都用它，别手改 —— 手改迟早漏。
 
     python server/bump.py             # 1.3.2.25 → 1.3.2.26
-    python server/bump.py --reset     # 冷更后归 1：1.3.2.25 → 1.3.3.1
+    python server/bump.py --reset     # 冷更后归 0：1.3.2.25 → 1.3.3.0
     python server/bump.py --show      # 只看不改
 """
 import os
@@ -37,7 +37,7 @@ def main():
         sys.exit(1)
 
     if '--reset' in sys.argv:
-        nxt = '%d.%d.%d.1' % (a[0], a[1], a[2])
+        nxt = '%d.%d.%d.0' % (a[0], a[1], a[2])
     else:
         nxt = '%d.%d.%d.%d' % (b[0], b[1], b[2], b[3] + 1)
 
@@ -49,7 +49,7 @@ def main():
     d['bundleVersion'] = nxt
     io.open(REL, 'w', encoding='utf-8').write(json.dumps(d, ensure_ascii=False, indent=2))
     print('内容版本 %s → %s' % (cur, nxt))
-    print('App %s 未变。接下来：build_bundle.py → 上传 → 手机点热更' % app_v)
+    print('App %s。接下来：build_web.py → build_bundle.py → 上传 → 手机点更新' % app_v)
 
 
 if __name__ == '__main__':

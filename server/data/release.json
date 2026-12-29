@@ -1,10 +1,20 @@
 {
-  "latest": "1.3.6",
+  "latest": "1.3.7",
   "apkUrl": "https://YOUR_BUCKET.cos.ap-beijing.myqcloud.com/app-latest.bin",
-  "apkName": "老实记账很枯燥吧-v1.3.6.apk",
-  "apkSize": 4689929,
+  "apkName": "老实记账很枯燥吧-v1.3.7.apk",
+  "apkSize": 4698786,
   "apkMd5": "",
   "notes": [
+    {
+      "v": "1.3.7.0",
+      "type": "app",
+      "date": "2026-12-30",
+      "items": [
+        "债务对象详情页重做：点进「李」这样的对象，上面是大字待收 / 待还，下面是每笔明细（日期、备注、约定日期，可改可删）",
+        "记一笔、收回、还款、修改对象换成应用内表单：方向分段切换、大金额输入、对方快捷选择；收回 / 还款会实时显示之后还剩多少",
+        "预算页的债务卡片头部可以直接点进对象详情（右侧多了「详情 ›」）"
+      ]
+    },
     {
       "v": "1.3.6.16",
       "type": "bundle",
@@ -920,7 +930,7 @@
       ]
     }
   ],
-  "bundleVersion": "1.3.6.16",
+  "bundleVersion": "1.3.7.0",
   "bundleUrl": "https://YOUR_BUCKET.cos.ap-beijing.myqcloud.com/bundle.zip",
-  "bundleChecksum": "3984cf7a534a284fb4137324f44949d2034200a9c90d04696c816c2126866676"
+  "bundleChecksum": "b39cb9016cc034cf77208c6316e53b14f6c7ddd780ec2dda84fc736e4452ed9b"
 }

@@ -374,6 +374,7 @@ canvas{display:block;width:100%}
 }
 .field input:focus,.field select:focus{border-color:var(--accent);background:var(--card)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two.single{grid-template-columns:1fr}
 
 /* ---------- 初始化设置 ---------- */
 .setup{
@@ -486,6 +487,97 @@ canvas{display:block;width:100%}
 .dq-nm{font-size:13.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dq-am{font-size:13.5px;font-weight:600;flex:none}
 .dq-act{font-size:11px;color:var(--txt3);flex:none}
+
+/* ---------- 债务弹窗：对象详情 / 记一笔 / 收回还款 / 修改对象 ---------- */
+.dsh-head{display:flex;align-items:center;gap:11px;margin:2px 0 14px}
+.dsh-av{width:42px;height:42px;flex:0 0 auto;border-radius:13px;display:grid;place-items:center;
+  font-size:17px;font-weight:600;background:var(--line2);color:var(--txt2)}
+.dsh-av.owed{background:color-mix(in srgb,var(--blue) 13%,var(--card));color:var(--blue)}
+.dsh-av.owe{background:var(--red-weak);color:var(--red)}
+.dsh-tt{flex:1;min-width:0}
+.dsh-name{font-size:17px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-sub{font-size:12px;color:var(--txt3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-x{width:32px;height:32px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;
+  background:var(--card2);border:1px solid var(--line);color:var(--txt3)}
+.dsh-x:active{background:var(--line2)}
+.dsh-x svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;fill:none}
+
+.dsh-hero{border-radius:16px;padding:14px 16px;margin-bottom:12px;
+  background:var(--card2);border:1px solid var(--line2)}
+.dsh-hero.owed{background:color-mix(in srgb,var(--blue) 7%,var(--card));border-color:color-mix(in srgb,var(--blue) 22%,var(--line))}
+.dsh-hero.owe{background:var(--red-weak);border-color:transparent}
+.dsh-hero.both{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dsh-hlb{font-size:11.5px;color:var(--txt3);letter-spacing:.02em;display:flex;align-items:baseline;gap:6px}
+.dsh-hlb span{font-size:10.5px;opacity:.85}
+.dsh-hv{font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.25;margin-top:2px;font-variant-numeric:tabular-nums}
+.dsh-hv.owed{color:var(--blue)}
+.dsh-hv.owe{color:var(--red)}
+.dsh-hero.both .dsh-hv{font-size:24px}
+.dsh-hero.done .dsh-hv{color:var(--txt3);font-size:22px}
+.dsh-note{font-size:12px;color:var(--txt2);line-height:1.6;margin-top:9px;padding-top:9px;
+  border-top:1px dashed var(--line2);word-break:break-word}
+
+.dsh-btns{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.dsh-acts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.dsh-b{height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card2);
+  font-size:13.5px;color:var(--txt);display:flex;align-items:center;justify-content:center;gap:4px;
+  transition:transform .08s,opacity .15s}
+.dsh-b:active{transform:scale(.98);opacity:.85}
+.dsh-b.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+@media (prefers-color-scheme: dark){.dsh-b.pri{color:#04201d}}
+
+.dsh-sec{display:flex;align-items:baseline;justify-content:space-between;margin:4px 2px 8px;font-size:12px;color:var(--txt3)}
+.dsh-sec b{font-weight:500;color:var(--txt2);font-size:12.5px;letter-spacing:.02em}
+.dsh-n{font-size:11.5px;color:var(--txt3)}
+.dsh-list{background:var(--card2);border:1px solid var(--line2);border-radius:14px;overflow-y:auto;max-height:280px;-webkit-overflow-scrolling:touch}
+.dsh-item{display:flex;align-items:center;gap:8px;padding:10px 9px 10px 11px}
+.dsh-item+.dsh-item{border-top:1px solid var(--line2)}
+.dsh-ico{width:28px;height:28px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;background:var(--line2);color:var(--txt2)}
+.dsh-ico svg{width:13px;height:13px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.dsh-ico.in{background:var(--accent-weak);color:var(--accent)}
+.dsh-im{flex:1;min-width:0}
+.dsh-it{font-size:13.5px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-ib{font-size:11.5px;color:var(--txt3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-ia{flex:0 0 auto;font-size:13.5px;font-weight:600;color:var(--txt);font-variant-numeric:tabular-nums}
+.dsh-ia.in{color:var(--accent)}
+.dsh-op{flex:0 0 auto;width:27px;height:27px;border-radius:8px;background:var(--card);border:1px solid var(--line);
+  font-size:11px;color:var(--txt3);display:grid;place-items:center}
+.dsh-op:active{background:var(--line2)}
+.dsh-op.del:active{background:var(--red-weak);border-color:var(--red);color:var(--red)}
+.dsh-link{display:block;width:100%;padding:14px 0 2px;text-align:center;font-size:12.5px;color:var(--txt3);background:none}
+.dsh-link:active{color:var(--accent)}
+
+/* 债务表单：大金额输入、方向切换提示、对象快捷选择 */
+.dsh-form .field{margin-bottom:12px}
+.dsh-hint{font-size:11.5px;color:var(--txt3);margin-top:7px;line-height:1.5}
+.dsh-picks{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.dsh-picks .chip{padding:6px 12px;font-size:12.5px}
+.dsh-amt{display:flex;align-items:center;gap:8px;height:58px;padding:0 15px;border-radius:14px;
+  border:1px solid var(--line);background:var(--card2)}
+.dsh-amt:focus-within{border-color:var(--accent);background:var(--card)}
+.dsh-amt b{font-size:20px;font-weight:500;color:var(--txt3);flex:none}
+.dsh-amt input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;padding:0;
+  font-size:27px;font-weight:600;letter-spacing:-.01em}
+.dsh-amt input::-webkit-outer-spin-button,.dsh-amt input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.dsh-amt input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.dsh-hero .dsh-amt{border:0;background:none;padding:0;height:auto;border-radius:0;gap:6px}
+.dsh-hero .dsh-amt:focus-within{background:none}
+.dsh-hero .dsh-amt input{height:44px;font-size:30px;letter-spacing:-.02em}
+.dsh-hero .dsh-amt input:focus{background:none;border-color:transparent}
+.dsh-hero .dsh-amt b{font-size:20px;color:inherit;opacity:.55}
+.dsh-hero.owed .dsh-amt{color:var(--blue)}
+.dsh-hero.owe .dsh-amt{color:var(--red)}
+.dsh-prev{font-size:12px;color:var(--txt3);margin:-4px 2px 12px;line-height:1.6}
+.dsh-prev b{color:var(--txt2);font-weight:600}
+.dsh-danger{display:flex;align-items:center;justify-content:center;width:100%;margin-top:14px;padding:12px 0;
+  border-radius:12px;border:1px solid var(--line);background:var(--card2);font-size:13px;color:var(--red)}
+.dsh-danger:active{background:var(--red-weak);border-color:var(--red)}
+.dsh-foot-note{font-size:11.5px;color:var(--txt3);line-height:1.65;margin-top:9px;text-align:center}
+
+/* 预算页：债务卡片顶部可点，进对象详情 */
+button.dc-top{width:100%;text-align:left;background:none;border:0;padding:0;color:inherit}
+button.dc-top:active .dc-name{color:var(--accent)}
+.dc-more{flex:none;font-size:12px;color:var(--txt3)}
 
 /* 版本与更新 */
 .upd-top{padding:2px 0 8px}

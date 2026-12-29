@@ -1119,11 +1119,12 @@ const UI = (() => {
           ? `<div class="ev-list debt-list">${detail || '<div class="ev-empty">还没有记过这一项</div>'}</div>`
           : '');
       return `<div class="debt-card">
-        <div class="dc-top">
+        <button type="button" class="dc-top" data-act="debt-open" data-id="${c.id}" aria-label="查看 ${esc(c.name)} 的明细">
           <span class="dc-dir" style="background:${badgeColor}">${badge}</span>
           <span class="dc-name">${esc(c.name)}</span>
           ${due ? `<span class="dc-due${overdue ? ' over' : ''}">${esc(due)}</span>` : ''}
-        </div>
+          <span class="dc-more">详情 ›</span>
+        </button>
         <div class="dc-num">
           ${c.owed > 0 ? `<b style="color:#2563eb">${money(c.owed)}</b><span class="dc-unit">待收</span>` : ''}
           ${c.owe > 0 ? `<b style="color:var(--red)">${money(c.owe)}</b><span class="dc-unit">待还</span>` : ''}
