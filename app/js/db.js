@@ -4,7 +4,7 @@
    ============================================================ */
 const DB = (() => {
   const NAME = 'ledger';
-  const VER = 2;
+  const VER = 3;
   let _db = null;
 
   function open() {
@@ -25,6 +25,9 @@ const DB = (() => {
         }
         if (!db.objectStoreNames.contains('debts')) {
           db.createObjectStore('debts', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('debtContacts')) {
+          db.createObjectStore('debtContacts', { keyPath: 'id' });
         }
       };
       req.onsuccess = () => { _db = req.result; res(_db); };

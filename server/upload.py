@@ -17,7 +17,7 @@ REGION = os.environ.get('COS_REGION', 'ap-beijing')
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, 'data')
 
-FILES = ['release.json', 'app-latest.bin']
+FILES = ['release.json', 'bundle.zip', 'app-latest.bin']
 
 
 def main():

@@ -483,24 +483,27 @@ async def main():
         await pg.click('#dCancel'); await pg.wait_for_timeout(250)
         await pg.click('.nav button[data-v="budget"]'); await pg.wait_for_timeout(300)
 
-        # 借入 3000
+        # 借入 3000（默认方向借出，点成借入）
         await pg.click('#btnAddDebt'); await pg.wait_for_timeout(400)
+        await pg.click('#sheetIn [data-k="借入"]'); await pg.wait_for_timeout(120)
         await pg.fill('#dName', '测试借款')
         await pg.fill('#dAmt', '3000')
         await pg.fill('#dDue', '2027-06-30')
         await pg.click('#dSave'); await pg.wait_for_timeout(700)
-        d1 = await pg.evaluate("() => ({ cash: cashNow(), net: netNow(), exp: monthExpense(S.month), owe: oweLeft(), n: debtsAll().length })")
+        d1 = await pg.evaluate("() => ({ cash: cashNow(), net: netNow(), exp: monthExpense(S.month), owe: oweLeft(), n: contactRows({includeSettled:false}).length })")
         print('[债务] 借入 3000', d1)
         assert abs(d1['cash'] - (d0['cash'] + 3000)) < 0.01, '借入后现金没涨'
         assert abs(d1['net'] - d0['net']) < 0.01, '借入不该改变净资产'
         assert abs(d1['owe'] - 3000) < 0.01
         assert abs(d1['exp'] - d0['exp']) < 0.01, '负债被算进支出了'
+        assert d1['n'] == 1
 
-        # 还款 1000
-        await pg.click('#bgDebts [data-act="debt-repay"]'); await pg.wait_for_timeout(400)
+        # 还一笔 1000
+        card = pg.locator('#bgDebts .debt-card', has_text='测试借款')
+        await card.locator('[data-act="debt-repay"]').click(); await pg.wait_for_timeout(400)
         await pg.fill('#rAmt', '1000')
         await pg.click('#rSave'); await pg.wait_for_timeout(700)
-        d2 = await pg.evaluate("() => ({ cash: cashNow(), net: netNow(), owe: oweLeft(), paid: debtRows()[0].paid })")
+        d2 = await pg.evaluate("() => ({ cash: cashNow(), net: netNow(), owe: oweLeft() })")
         print('[债务] 还 1000', d2)
         assert abs(d2['cash'] - (d1['cash'] - 1000)) < 0.01
         assert abs(d2['owe'] - 2000) < 0.01
@@ -508,23 +511,30 @@ async def main():
 
         # 借出 500
         await pg.click('#btnAddDebt'); await pg.wait_for_timeout(400)
-        await pg.click('#sheetIn [data-dir="owed"]'); await pg.wait_for_timeout(150)
         await pg.fill('#dName', '测试出借')
         await pg.fill('#dAmt', '500')
         await pg.click('#dSave'); await pg.wait_for_timeout(700)
-        d3 = await pg.evaluate("() => ({ cash: cashNow(), net: netNow(), owed: owedLeft(), rows: debtRows().length })")
+        d3 = await pg.evaluate("() => ({ cash: cashNow(), net: netNow(), owed: owedLeft(), rows: contactRows({includeSettled:false}).length })")
         print('[债务] 借出 500', d3)
         assert abs(d3['cash'] - (d2['cash'] - 500)) < 0.01
         assert abs(d3['owed'] - 500) < 0.01
         assert abs(d3['net'] - d0['net']) < 0.01, '借出不该改变净资产'
         assert d3['rows'] == 2
 
-        # 有债务后，记账页入口应该给「新建 / 还一笔」两个选择
+        # 记账页：借出那一行不计支出，日抬头也不能把它算成「支出」
         await pg.click('.nav button[data-v="ledger"]'); await pg.wait_for_timeout(300)
+        head = await pg.evaluate("""() => {
+            const d = [...document.querySelectorAll('#dayList .day')].find(x => x.textContent.includes('测试出借'));
+            return d ? d.querySelector('.day-h .sum').textContent : 'NOTFOUND';
+        }""")
+        print('[债务] 借出日抬头', head)
+        assert '500' not in head, '借出被算成当天支出了'
+
+        # 有债务后，记账页入口按对象列出，并带自动删除开关
         await pg.click('#btnDebtQuick'); await pg.wait_for_timeout(400)
         txt = await pg.inner_text('#sheetIn')
-        print('[债务] 快捷入口', txt.replace('\n', ' | ')[:60])
-        assert '新的借款' in txt and '还一笔' in txt
+        print('[债务] 快捷入口', txt.replace('\n', ' | ')[:80])
+        assert '新的借款' in txt and '测试出借' in txt and '结清后自动删除' in txt
         await pg.click('#dqClose'); await pg.wait_for_timeout(250)
         await pg.click('.nav button[data-v="budget"]'); await pg.wait_for_timeout(300)
 
@@ -538,17 +548,14 @@ async def main():
         print('[债务] 本月分类', cats)
         assert '负债' not in cats, '负债跑进分类统计了'
 
-        # 清掉测试债务
+        # 清掉测试债务（对象 + 流水）
         await pg.evaluate("""async () => {
-            for (const d of debtsAll()) {
-                if (d.name.startsWith('测试')) {
-                    await DB.put('debts', { ...d, deleted: true, updated_at: Date.now() });
-                }
-            }
             for (const r of liveAll()) {
                 if (r.cat === '负债' && r.text.includes('测试')) await deleteRecord(r.id);
             }
-            S.debts = await DB.all('debts');
+            for (const c of (S.debtContacts || [])) {
+                if (c.name.startsWith('测试')) await DB.put('debtContacts', { ...c, deleted: true, updated_at: Date.now() });
+            }
             await loadAll();
         }""")
         await pg.wait_for_timeout(400)

@@ -2,9 +2,22 @@
   "latest": "1.3.6",
   "apkUrl": "https://YOUR_BUCKET.cos.ap-beijing.myqcloud.com/app-latest.bin",
   "apkName": "老实记账很枯燥吧-v1.3.6.apk",
-  "apkSize": 4681516,
+  "apkSize": 4689929,
   "apkMd5": "",
   "notes": [
+    {
+      "v": "1.3.6.16",
+      "type": "bundle",
+      "date": "2026-12-30",
+      "items": [
+        "债务改成按对象归纳：一个对象（比如「李」）一张卡，点开能看每次借出 / 收回 / 借入 / 还款的明细",
+        "修：借出 / 收回 / 还款不再算进记账页当天的「支出」小计（以前行里写不计支出、日小计却算进去了）",
+        "修：改一笔借出 / 借入 / 收回 / 还款后，现金、对象余额和账本流水会一起同步",
+        "修：收回 / 还款不能超过待收 / 待还，超了会被拦住",
+        "修：导出给 AI 的数据包补上负债流水；备份 / 同步现在包含债务对象和每笔操作",
+        "结清后的对象默认从列表收起；设置和首页借钱弹窗里都能开关「结清后自动删除条目」"
+      ]
+    },
     {
       "v": "1.3.6.15",
       "type": "bundle",
@@ -450,7 +463,7 @@
       "type": "bundle",
       "date": "2026-12-04",
       "items": [
-        "反馈邮件的「机型」改成可读格式：Android 16 · 23000XXXXX"
+        "反馈邮件的「机型」改成可读格式：Android 16 · 23116PN5BC"
       ]
     },
     {
@@ -907,7 +920,7 @@
       ]
     }
   ],
-  "bundleVersion": "1.3.6.15",
+  "bundleVersion": "1.3.6.16",
   "bundleUrl": "https://YOUR_BUCKET.cos.ap-beijing.myqcloud.com/bundle.zip",
-  "bundleChecksum": "e78ad3a4a0849bbb40c242faa3328a4363d6f128ab25d68c21d7b7b19dd0fd64"
+  "bundleChecksum": "3984cf7a534a284fb4137324f44949d2034200a9c90d04696c816c2126866676"
 }
