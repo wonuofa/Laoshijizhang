@@ -485,6 +485,16 @@ canvas{display:block;width:100%}
 .dc-note{font-size:12px;color:var(--txt2);line-height:1.55;margin-bottom:4px;word-break:break-word}
 
 /* 记账页的借钱/还钱选择 */
+.dbt-rec{display:flex;align-items:center;gap:6px;padding:7px 8px;font-size:12px}
+.dbt-rec+.dbt-rec{border-top:1px solid var(--line2)}
+.dbt-rec .d{flex:0 0 auto;color:var(--txt3);font-size:11px;font-variant-numeric:tabular-nums}
+.dbt-rec .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt2)}
+.dbt-rec .a{flex:0 0 auto;font-variant-numeric:tabular-nums;color:var(--txt);font-size:12px}
+.dbt-rec .a.pos{color:var(--accent)}
+.dbt-rec .mini{padding:2px 6px;font-size:11px;flex:0 0 auto}
+.debt-list{max-height:220px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.dq-opt{display:flex;align-items:center;gap:8px;padding:11px 0 2px;margin-top:10px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--txt2)}
+.dq-opt input{width:18px;height:18px;accent-color:var(--accent);flex:0 0 auto}
 .dq-row{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line2);cursor:pointer}
 .dq-row:active{opacity:.6}
 .dq-nm{font-size:13.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1114,6 +1124,14 @@ body.mode-stock .nav button[data-v="settings"]{order:4}
         <div class="l"><div class="t">预算用词</div><div class="d" id="setTermsD">通俗</div></div>
         <span class="chev">›</span>
       </div>
+      <div class="srow" id="setDebtArchive">
+        <div class="l"><div class="t">债务结清后自动隐藏</div><div class="d" id="setDebtArchiveD">开</div></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="srow" id="setDebtAutoDel">
+        <div class="l"><div class="t">债务结清后自动删除条目</div><div class="d" id="setDebtAutoDelD">关</div></div>
+        <span class="chev">›</span>
+      </div>
     </div>
 
     <div class="sec-t">这台设备</div>
@@ -1194,7 +1212,7 @@ body.mode-stock .nav button[data-v="settings"]{order:4}
    ============================================================ */
 const DB = (() => {
   const NAME = 'ledger';
-  const VER = 2;
+  const VER = 3;
   let _db = null;
 
   function open() {
@@ -1215,6 +1233,9 @@ const DB = (() => {
         }
         if (!db.objectStoreNames.contains('debts')) {
           db.createObjectStore('debts', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('debtContacts')) {
+          db.createObjectStore('debtContacts', { keyPath: 'id' });
         }
       };
       req.onsuccess = () => { _db = req.result; res(_db); };
@@ -1339,7 +1360,10 @@ const S = {
   terms: 'plain',     // 预算页用词：plain / pro
   chartOrder: {},     // 图表组内顺序 {group:[key]}
   chartHidden: [],    // 被隐藏的图表 key
-  debts: [],          // 借入 / 借出
+  debts: [],          // 旧模型：借入 / 借出（迁移后不再使用）
+  debtContacts: [],   // 债务对象（按对方归纳，像钱包）
+  debtAutoArchive: true,  // 结清后自动隐藏/归档
+  debtAutoDelete: false,  // 结清后自动删除条目（默认关）
   smsOn: false,       // 短信自动记账开关
   refundOf: '',       // 这笔退款冲的是哪一笔支出
   repayTarget: '',    // 这笔是还哪个欠款（花呗 或 某个借款 id）
@@ -1452,13 +1476,16 @@ async function seedIfEmpty() {
 
 async function loadAll() {
   await seedIfEmpty();
-  const [debts] = await Promise.all([DB.all('debts')]);
+  const [debts, debtContacts] = await Promise.all([DB.all('debts'), DB.all('debtContacts')]);
   S.debts = debts || [];
-  const [recs, fund, opening, budget, lastBackup, cats, folds, terms, layout] = await Promise.all([
+  S.debtContacts = debtContacts || [];
+  const [recs, fund, opening, budget, lastBackup, cats, folds, terms, layout, debtAutoArchive, debtAutoDelete] = await Promise.all([
     DB.all('records'), DB.all('fund'), DB.kvGet('opening'), DB.kvGet('budget'),
     DB.kvGet('lastBackup'), DB.kvGet('cats'), DB.kvGet('folds'), DB.kvGet('terms'),
-    DB.kvGet('chartLayout')
+    DB.kvGet('chartLayout'), DB.kvGet('debtAutoArchive'), DB.kvGet('debtAutoDelete')
   ]);
+  S.debtAutoArchive = debtAutoArchive !== false;
+  S.debtAutoDelete = debtAutoDelete === true;
   if (layout) { S.chartOrder = layout.order || {}; S.chartHidden = layout.hidden || []; }
   S.folds = folds || {};
   S.terms = terms === 'pro' ? 'pro' : 'plain';
@@ -1473,6 +1500,7 @@ async function loadAll() {
   let dirty = migrateFixed();
   if (migrateEventRange()) dirty = true;
   if (dirty) await saveBudget();
+  await migrateDebtModel();
   S.loaded = true;
 }
 
@@ -1516,8 +1544,12 @@ async function addRecord(it) {
     created_at: now,
     updated_at: now
   };
-  // 债务流水要带方向，才能算出「欠多少 / 应收多少」随时怎么变
+  // 债务流水要带方向、对象、种类，余额才能从流水算出来
   if (it.debtDir) rec.debtDir = it.debtDir;
+  if (it.debtKind) rec.debtKind = it.debtKind;
+  if (it.debtContactId) rec.debtContactId = it.debtContactId;
+  if (it.debtDue) rec.debtDue = it.debtDue;
+  if (it.debtNote) rec.debtNote = it.debtNote;
   // 退款记着它是退哪一笔，统计时冲减那一笔的分类
   if (it.refundOf) rec.refundOf = it.refundOf;
   // 付款方式：花呗是「没付钱但欠了钱」，不能动现金
@@ -1690,23 +1722,121 @@ function allMonths() {
 }
 
 /* ============================================================
-   债务：借入（我欠别人）/ 借出（别人欠我）
-   - 债是一条实体（有状态、有期限），不是流水
-   - 借到钱 / 还钱时才产生流水，cat = '负债'，只影响现金、不进收支统计
+   债务：按「对象」归纳，流水就是明细
+   - debtContacts：对象（对方），像钱包一样，一个对象下面多笔操作
+   - 每笔操作就是一条 cat='负债' 的账本流水：
+       借出 / 收回（debtDir='owed'）
+       借入 / 还款（debtDir='owe'）
+     amount 就是现金方向：借出/还款为负，借入/收回为正
+   - 余额全部从流水算出来；改/删流水自动同步，不会再有一份「债务余额」对不上
    ============================================================ */
-function debtsAll() { return (S.debts || []).filter((d) => !d.deleted); }
-function debtRows() {
-  return debtsAll()
-    .map((d) => {
-      const left = r2(d.amount - (d.paid || 0));
-      const total = Number(d.amount) || 0;
-      return { ...d, left, pct: total > 0 ? r2((d.paid || 0) / total * 100) : 0 };
-    })
-    .sort((a, b) => (a.dueDate || '9999') < (b.dueDate || '9999') ? -1 : 1);
+function debtContactsAll() { return (S.debtContacts || []).filter((c) => !c.deleted); }
+function debtContactById(id) {
+  return (S.debtContacts || []).find((c) => c.id === id && !c.deleted) || null;
 }
-// 我欠出去还没还的（要减掉的）/ 别人欠我还没给的（要加上的）
-function oweLeft() { return r2(debtRows().filter((d) => d.dir === 'owe').reduce((s, d) => s + d.left, 0)); }
-function owedLeft() { return r2(debtRows().filter((d) => d.dir === 'owed').reduce((s, d) => s + d.left, 0)); }
+function debtRecordsAll() {
+  return liveAll().filter((r) => r.cat === DEBT_CAT && r.debtDir);
+}
+function contactDebtRecords(cid) {
+  return liveAll()
+    .filter((r) => r.cat === DEBT_CAT && r.debtContactId === cid)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1
+      : ((a.created_at || '') < (b.created_at || '') ? -1 : 1)));
+}
+function contactTotals(cid) {
+  let owed = 0, owe = 0;
+  for (const r of liveAll()) {
+    if (r.cat !== DEBT_CAT || r.debtContactId !== cid) continue;
+    if (r.debtDir === 'owed') owed -= r.amount;      // 借出 -，收回 +
+    else if (r.debtDir === 'owe') owe += r.amount;   // 借入 +，还款 -
+  }
+  return { owed: r2(Math.max(0, owed)), owe: r2(Math.max(0, owe)) };
+}
+// 欠别人的 / 别人欠我的总额：全部从流水算
+function oweLeft() {
+  let s = 0;
+  for (const r of liveAll()) if (r.cat === DEBT_CAT && r.debtDir === 'owe') s += r.amount;
+  return r2(Math.max(0, s));
+}
+function owedLeft() {
+  let s = 0;
+  for (const r of liveAll()) if (r.cat === DEBT_CAT && r.debtDir === 'owed') s -= r.amount;
+  return r2(Math.max(0, s));
+}
+function contactRows(opts) {
+  const includeSettled = !!(opts && opts.includeSettled);
+  const rows = debtContactsAll().map((c) => {
+    const recs = contactDebtRecords(c.id);
+    const t = contactTotals(c.id);
+    let due = '';
+    for (const r of recs) {
+      if (r.debtDue && (r.debtKind === '借出' || r.debtKind === '借入')) {
+        if (!due || r.debtDue < due) due = r.debtDue;
+      }
+    }
+    return { ...c, recs, owed: t.owed, owe: t.owe, dueDate: due,
+             done: t.owed <= 0.005 && t.owe <= 0.005 };
+  }).sort((a, b) => {
+    const ad = a.done ? 1 : 0, bd = b.done ? 1 : 0;
+    if (ad !== bd) return ad - bd;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hans-CN');
+  });
+  return includeSettled ? rows : rows.filter((x) => !x.done);
+}
+// 兼容旧函数名
+function debtRows() { return contactRows({ includeSettled: true }); }
+function debtsAll() { return []; }
+
+async function ensureDebtContact(name, note) {
+  const nm = String(name || '').trim();
+  if (!nm) return null;
+  const ex = debtContactsAll().find((c) => c.name === nm);
+  if (ex) return ex;
+  const now = nowISO();
+  const c = { id: uid(), name: nm, note: (note || '').trim(), created_at: now, updated_at: now, deleted: false };
+  await DB.put('debtContacts', c);
+  S.debtContacts = await DB.all('debtContacts');
+  return c;
+}
+
+/** 记一笔债务操作：kind = 借出 / 借入 / 收回 / 还款 */
+async function addDebtOp(o) {
+  const kind = o.kind;
+  const sign = (kind === '借出' || kind === '还款') ? -1 : 1;
+  const dir = (kind === '借出' || kind === '收回') ? 'owed' : 'owe';
+  const amt = Math.abs(r2(o.amount));
+  if (!(amt > 0) || !o.contactId) return null;
+  const c = debtContactById(o.contactId);
+  if (!c) return null;
+  const note = String(o.note || '').trim();
+  const text = note ? (kind + ' · ' + c.name + ' · ' + note) : (kind + ' · ' + c.name);
+  return addRecord({
+    date: o.date || todayISO(),
+    text,
+    amount: sign * amt,
+    cat: DEBT_CAT,
+    debtDir: dir,
+    debtKind: kind,
+    debtContactId: c.id,
+    debtDue: (kind === '借出' || kind === '借入') ? (o.dueDate || '') : '',
+    debtNote: note,
+  });
+}
+
+/** 结清后自动删除：把该对象下全部明细软删（余额为 0 时净现金影响为 0） */
+async function settleContactIfNeeded(cid) {
+  if (!S.debtAutoDelete) return false;
+  const t = contactTotals(cid);
+  if (t.owed > 0.005 || t.owe > 0.005) return false;
+  const recs = contactDebtRecords(cid);
+  const now = nowISO();
+  for (const r of recs) { r.deleted = true; r.updated_at = now; await DB.put('records', r); }
+  const c = (S.debtContacts || []).find((x) => x.id === cid);
+  if (c) { c.deleted = true; c.updated_at = now; await DB.put('debtContacts', c); }
+  S.debtContacts = await DB.all('debtContacts');
+  return true;
+}
+
 /* 花呗/小额贷欠了多少：用花呗花掉的 − 已经还掉的 */
 function creditDue() {
   let spend = 0, repay = 0;
@@ -1755,56 +1885,6 @@ function creditOverdue() {
   return r2(Math.max(0, sum - repaid));
 }
 
-/**
- * 所有「可以还的欠款」：花呗 + 每一笔借入。
- * 花呗不建实体（它是循环额度，不是一笔债），所以单独走 kind='credit'。
- */
-function debtTargets() {
-  const out = [];
-  out.push({ id: 'credit', name: CREDIT_PAY, left: creditDue(), kind: 'credit' });
-  for (const d of debtRows()) {
-    if (d.dir !== 'owe') continue;
-    out.push({ id: d.id, name: d.name, left: d.left, kind: 'debt', raw: d });
-  }
-  return out.filter((x) => x.kind === 'credit' || x.left > 0);
-}
-
-/**
- * 还一笔欠款 —— 借钱和花呗共用一个入口。
- * 效果：现金减少、欠款减少、**不进支出统计**。
- */
-async function repayDebt(target, amt, date, note) {
-  const v = Math.abs(Number(amt) || 0);
-  if (!(v > 0)) return null;
-  const d = date || todayISO();
-
-  if (target.kind === 'credit') {
-    // 花呗没有实体，靠流水反推：写一条 creditRepay
-    return addRecord({
-      date: d,
-      text: note || ('还 ' + CREDIT_PAY),
-      amount: -v,
-      cat: DEBT_CAT,
-      creditRepay: CREDIT_PAY,
-    });
-  }
-
-  // 借款：更新实体的 paid，再记流水
-  const row = target.raw || debtsAll().find((x) => x.id === target.id);
-  if (!row) return null;
-  const nd = { ...row, paid: r2(Math.min(row.amount, (row.paid || 0) + v)), updated_at: Date.now() };
-  await DB.put('debts', nd);
-  S.debts = await DB.all('debts');
-  return addRecord({
-    date: d,
-    text: note || ('还 · ' + row.name),
-    amount: -v,
-    cat: DEBT_CAT,
-    debtDir: 'owe',
-  });
-}
-
-// 净资产 = 现金 + 基金 − 花呗欠款 − 欠别人的 + 别人欠我的
 function netNow() { return r2(cashNow() + fundNow() - creditDue() - oweLeft() + owedLeft()); }
 
 function debtSpanText(d) {
@@ -1813,6 +1893,152 @@ function debtSpanText(d) {
   if (dd < 0) return `逾期 ${-dd} 天`;
   if (dd === 0) return '今天就到期';
   return `${dd} 天后到期`;
+}
+
+/**
+ * 所有「可以还的欠款」：花呗 + 欠别人的对象
+ * 花呗不建对象，单独走 kind='credit'。
+ */
+function debtTargets() {
+  const out = [];
+  out.push({ id: 'credit', name: CREDIT_PAY, left: creditDue(), kind: 'credit' });
+  for (const c of contactRows({ includeSettled: false })) {
+    if (c.owe > 0) out.push({ id: c.id, name: c.name, left: c.owe, kind: 'contact', raw: c });
+  }
+  return out.filter((x) => x.kind === 'credit' || x.left > 0);
+}
+
+/**
+ * 还一笔欠款（记账页「还欠款」用）
+ * 效果：现金减少、欠款减少、**不进支出统计**。
+ */
+async function repayDebt(target, amt, date, note) {
+  let v = Math.abs(Number(amt) || 0);
+  if (!(v > 0)) return null;
+  const d = date || todayISO();
+  if (target.kind === 'credit') {
+    const due = creditDue();
+    if (due <= 0) return null;
+    if (v > due) v = due;
+    return addRecord({
+      date: d,
+      text: note || ('还 ' + CREDIT_PAY),
+      amount: -v,
+      cat: DEBT_CAT,
+      creditRepay: CREDIT_PAY,
+    });
+  }
+  const c = debtContactById(target.id);
+  if (!c) return null;
+  const t = contactTotals(c.id);
+  if (t.owe <= 0) return null;
+  if (v > t.owe) v = t.owe;
+  const rec = await addRecord({
+    date: d,
+    text: note || ('还款 · ' + c.name),
+    amount: -v,
+    cat: DEBT_CAT,
+    debtDir: 'owe',
+    debtKind: '还款',
+    debtContactId: c.id,
+  });
+  await settleContactIfNeeded(c.id);
+  return rec;
+}
+
+/** 旧 debts 实体 + 无关联流水 → 对象模型（只跑一次） */
+async function migrateDebtModel() {
+  let done = null;
+  try { done = await DB.kvGet('debtModelV2'); } catch (e) {}
+  if (done) return;
+  S.debtContacts = (await DB.all('debtContacts')) || [];
+  const debts = (await DB.all('debts')) || [];
+  const byName = (n) => S.debtContacts.find((c) => !c.deleted && c.name === n);
+  const ensure = async (nm, note) => {
+    let name = String(nm || '').trim();
+    if (!name) name = '未命名';
+    const ex = byName(name);
+    if (ex) return ex;
+    const now = nowISO();
+    const c = { id: uid(), name, note: (note || '').trim(), created_at: now, updated_at: now, deleted: false };
+    await DB.put('debtContacts', c);
+    S.debtContacts.push(c);
+    return c;
+  };
+  for (const d of debts) if (d && d.name && !d.deleted) await ensure(d.name, '');
+  // 先给旧流水补 kind / 对象
+  for (const r of S.records) {
+    if (!r || r.deleted || r.cat !== DEBT_CAT || !r.debtDir || r.debtContactId) continue;
+    const kind = r.debtDir === 'owed'
+      ? (r.amount < 0 ? '借出' : '收回')
+      : (r.amount > 0 ? '借入' : '还款');
+    const m = String(r.text || '').match(/^(借入|借出|还款|还|收回)\s*·\s*(.+)$/);
+    let c = null;
+    if (m) {
+      const nm = m[2].trim();
+      c = byName(nm) || byName(nm.split(/\s*·\s*/)[0].trim());
+      if (!c) c = await ensure(nm.split(/\s*·\s*/)[0].trim(), '');
+    }
+    if (!c) {
+      const names = Array.from(new Set(debts.filter((d) => d && !d.deleted && d.dir === r.debtDir).map((d) => d.name).filter(Boolean)));
+      if (names.length === 1) c = await ensure(names[0], '');
+      else if (names.length) {
+        const abs = Math.abs(r.amount);
+        const d2 = debts.find((d) => d && !d.deleted && d.dir === r.debtDir
+          && (Math.abs(Number(d.amount) - abs) < 0.01 || Math.abs(Number(d.paid || 0) - abs) < 0.01));
+        if (d2) c = await ensure(d2.name, '');
+      }
+      if (!c && S.debtContacts.length === 1) c = S.debtContacts[0];
+      if (!c) c = await ensure('其他', '');
+    }
+    r.debtKind = kind;
+    r.debtContactId = c.id;
+    r.updated_at = r.updated_at || nowISO();
+    await DB.put('records', r);
+  }
+  // 老数据若连本金/还款流水都没有，补出来，保证升级后余额和旧账一致
+  const usedPrincipal = new Set();
+  for (const d of debts) {
+    if (!d || d.deleted || !d.name) continue;
+    const c = byName(d.name);
+    if (!c) continue;
+    const kind = d.dir === 'owed' ? '借出' : '借入';
+    const amt = Math.abs(Number(d.amount) || 0);
+    const match = S.records.find((r) => !r.deleted && !usedPrincipal.has(r.id) && r.cat === DEBT_CAT
+      && r.debtContactId === c.id && r.debtDir === d.dir && r.amount !== undefined
+      && Math.abs(Math.abs(r.amount) - amt) < 0.01 && ((r.amount > 0) === (d.dir === 'owe')));
+    if (match) usedPrincipal.add(match.id);
+    if (!match && amt > 0) {
+      const sign = d.dir === 'owed' ? -1 : 1;
+      const now = nowISO();
+      const rec = { id: uid(), date: d.startDate || todayISO(), text: kind + ' · ' + c.name,
+        amount: sign * amt, cat: DEBT_CAT, pool: '', aggregate: false, deleted: false,
+        created_at: now, updated_at: now, debtDir: d.dir, debtKind: kind,
+        debtContactId: c.id, debtDue: d.dueDate || '', debtNote: d.note || '' };
+      S.records.push(rec);
+      await DB.put('records', rec);
+    }
+    const paid = Number(d.paid) || 0;
+    if (paid > 0) {
+      const rk = d.dir === 'owed' ? '收回' : '还款';
+      const repayPositive = d.dir === 'owed';
+      const sum = S.records.filter((r) => !r.deleted && r.cat === DEBT_CAT && r.debtContactId === c.id
+        && r.debtDir === d.dir && ((r.amount > 0) === repayPositive))
+        .reduce((s, r) => s + Math.abs(r.amount), 0);
+      const diff = r2(paid - sum);
+      if (diff > 0.005) {
+        const sign = rk === '收回' ? 1 : -1;
+        const now = nowISO();
+        const rec = { id: uid(), date: d.startDate || todayISO(), text: rk + ' · ' + c.name,
+          amount: sign * diff, cat: DEBT_CAT, pool: '', aggregate: false, deleted: false,
+          created_at: now, updated_at: now, debtDir: d.dir, debtKind: rk, debtContactId: c.id };
+        S.records.push(rec);
+        await DB.put('records', rec);
+      }
+    }
+  }
+  S.records.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id < b.id ? -1 : 1)));
+  await DB.kvSet('debtModelV2', 1);
 }
 
 /* ============================================================
@@ -2798,7 +3024,9 @@ async function packUp(kind) {
     records: S.records.slice(),
     fund: S.fund.slice(),
     budget: S.budget,
-    cats: (S.customCats || []).slice()
+    cats: (S.customCats || []).slice(),
+    debtContacts: (S.debtContacts || []).slice(),
+    debtPrefs: { autoArchive: S.debtAutoArchive !== false, autoDelete: S.debtAutoDelete === true }
   };
 }
 
@@ -2904,7 +3132,7 @@ async function applyImport(doc) {
     if (!r || !r.id) continue;
     const cur = mine.get(r.id);
     if (!cur || (r.updated_at || '') > (cur.updated_at || '')) {
-      toWrite.push({
+      const rec = {
         id: r.id,
         date: r.date,
         text: r.text || '',
@@ -2915,10 +3143,36 @@ async function applyImport(doc) {
         deleted: !!r.deleted,
         created_at: r.created_at || nowISO(),
         updated_at: r.updated_at || nowISO()
-      });
+      };
+      // 这些是功能字段，备份/同步时必须原样带过来
+      for (const k of ['debtDir', 'debtKind', 'debtContactId', 'debtDue', 'debtNote',
+                       'refundOf', 'payWith', 'creditDueDate', 'creditRepay']) {
+        if (r[k] !== undefined && r[k] !== '') rec[k] = r[k];
+      }
+      toWrite.push(rec);
     }
   }
   if (toWrite.length) await DB.bulkPut('records', toWrite);
+
+  // 债务对象：按 id + updated_at 合并（新覆盖旧）
+  if (Array.isArray(doc.debtContacts) && doc.debtContacts.length) {
+    const curContacts = new Map((await DB.all('debtContacts')).map((c) => [c.id, c]));
+    const cw = [];
+    for (const c of doc.debtContacts) {
+      if (!c || !c.id) continue;
+      const oldC = curContacts.get(c.id);
+      if (!oldC || (c.updated_at || 0) > (oldC.updated_at || 0)) cw.push(c);
+    }
+    if (cw.length) await DB.bulkPut('debtContacts', cw);
+  }
+  if (doc.debtPrefs) {
+    if (typeof doc.debtPrefs.autoArchive === 'boolean') await DB.kvSet('debtAutoArchive', doc.debtPrefs.autoArchive);
+    if (typeof doc.debtPrefs.autoDelete === 'boolean') await DB.kvSet('debtAutoDelete', doc.debtPrefs.autoDelete);
+  }
+  // 旧备份里可能只有负债流水、没有对象关联：让 loadAll 里的迁移再跑一次
+  if (doc.records.some((r) => r && r.cat === '负债' && r.debtDir && !r.debtContactId)) {
+    await DB.kvSet('debtModelV2', 0);
+  }
 
   const fundMap = new Map(S.fund.map((f) => [f.date, f]));
   const fundAdd = [];
@@ -3020,6 +3274,8 @@ async function exportForAI() {
 
   const recs = liveRecords().slice().sort((a, b) =>
     (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const allRecs = liveAll().slice().sort((a, b) =>
+    (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
   const cash = cashNow();
   const locked = lockedByEvents();
@@ -3031,8 +3287,8 @@ async function exportForAI() {
   // 净资产要减掉花呗待还：花呗消费时现金没动，但钱确实已经欠出去了
   const net = r2(cash + fund - credit - owe + owed);
 
-  const d0 = recs.length ? recs[0].date : '—';
-  const d1 = recs.length ? recs[recs.length - 1].date : '—';
+  const d0 = allRecs.length ? allRecs[0].date : '—';
+  const d1 = allRecs.length ? allRecs[allRecs.length - 1].date : '—';
 
   // ---- 按月：收入只认「分类=收入」，不认金额正负 ----
   const byM = {};
@@ -3069,7 +3325,7 @@ async function exportForAI() {
   L.push('');
   L.push(`导出时间：${nowStr}`);
   L.push(`App 版本：${window.APP_VERSION || '?'} · 内容版本：${window.APP_BUILTIN || '内置'}`);
-  L.push(`记录范围：${d0} — ${d1}，共 ${recs.length} 条`);
+  L.push(`记录范围：${d0} — ${d1}，共 ${allRecs.length} 条（含负债流水 ${allRecs.length - recs.length} 条）`);
   L.push('');
   L.push('> **给分析者**：先读「口径」，再看数字。只拿金额正负判断收支会算错。');
   L.push('');
@@ -3088,6 +3344,7 @@ async function exportForAI() {
   L.push('10. `_adjust` 是当年补差额的一条调整记录，可忽略但不含在正常分类里。');
   L.push('11. 明细里有「付款」一列：`花呗` 的支出没动现金（只形成欠款），其余都是现金流出。');
   L.push('12. 本文件**不含**：手上没记的现金、未来的计划、家里的其他资助。');
+  L.push('13. **负债**分类（借入/借出/收回/还款）计入现金和全量明细，**不计入**每月收支、分类合计。');
   L.push('');
 
   L.push('## 二、当前状态（导出这一刻）');
@@ -3184,12 +3441,14 @@ async function exportForAI() {
 
   L.push('## 九、债务');
   L.push('');
-  const dr = debtRows();
+  const dr = contactRows({ includeSettled: true });
   if (dr.length) {
-    L.push('| 方向 | 名称 | 本金 | 已还/已收 | 待还/待收 | 约定日期 |');
-    L.push('|---|---|---|---|---|---|');
-    for (const d of dr) {
-      L.push(`| ${d.dir === 'owe' ? '我欠' : '借出'} | ${cellAI(d.name)} | ${fmAI(d.amount)} | ${fmAI(d.paid || 0)} | ${fmAI(d.left)} | ${cellAI(d.dueDate)} |`);
+    L.push('按对象归纳；明细见第十一节里分类=负债的行。');
+    L.push('');
+    L.push('| 对象 | 待收 | 待还 | 明细笔数 | 备注 |');
+    L.push('|---|---|---|---|---|');
+    for (const c of dr) {
+      L.push(`| ${cellAI(c.name)} | ${fmAI(c.owed)} | ${fmAI(c.owe)} | ${c.recs.length} | ${cellAI(c.note)} |`);
     }
   } else {
     L.push('（没有借入借出）');
@@ -3210,13 +3469,13 @@ async function exportForAI() {
   }
   L.push('');
 
-  L.push(`## 十一、全量明细（${recs.length} 条）`);
+  L.push(`## 十一、全量明细（${allRecs.length} 条）`);
   L.push('');
-  L.push('金额带符号：负数是支出，正数是收入或退款。');
+  L.push('金额带符号：负数是支出/借出/还款，正数是收入/退款/借入/收回。分类=负债的行只动现金、不计收支。');
   L.push('');
   L.push('| 日期 | 金额 | 分类 | 付款 | 归属活动 | 类型 | 备注 |');
   L.push('|---|---|---|---|---|---|---|');
-  for (const r of recs) {
+  for (const r of allRecs) {
     L.push(`| ${r.date} | ${fmAI(r.amount)} | ${cellAI(r.cat)} | ${cellAI(r.payWith || '银行卡')} | ${cellAI(poolName(r.pool))} | ${r.aggregate ? '日汇总' : '逐笔'} | ${cellAI(r.text)} |`);
   }
   L.push('');
@@ -4728,6 +4987,11 @@ const UI = (() => {
   function toggleFxList(id) {
     if (fxOpen.has(id)) fxOpen.delete(id); else fxOpen.add(id);
   }
+  // 债务对象卡片的明细折叠状态
+  const debtOpen = new Set();
+  function toggleDebtList(id) {
+    if (debtOpen.has(id)) debtOpen.delete(id); else debtOpen.add(id);
+  }
 
   let toastT = 0;
   function toast(msg, err) {
@@ -5064,7 +5328,7 @@ const UI = (() => {
       return;
     }
     box.innerHTML = days.map((d) => {
-      const out = -(d.items.filter((r) => r.cat !== '收入' && r.amount < 0)
+      const out = -(d.items.filter((r) => r.cat !== '收入' && r.cat !== '负债' && r.cat !== '还欠款' && r.amount < 0)
         .reduce((s, x) => s + x.amount, 0));
       return `<div class="day">
         <div class="day-h"><b>${dayLabel(d.date)}</b><span class="sum">${out > 0 ? '支出 ' + money2(out) : '—'}</span></div>
@@ -5781,8 +6045,8 @@ const UI = (() => {
       </div>`;
     }).join('') : '<div class="empty">还没填收入</div>';
 
-    // 债务：借入（我欠别人）红、借出（别人欠我）蓝
-    const rows = debtRows();
+    // 债务：按对象（对方）归纳，一个对象一张卡；明细就是它下面的借出/收回/借入/还款流水
+    const rows = contactRows({ includeSettled: S.debtAutoArchive === false });
     const owe = oweLeft(), owed = owedLeft();
     const credit = creditDue();
     const bits = [];
@@ -5801,28 +6065,49 @@ const UI = (() => {
       evNote.hidden = !(lk > 0);
     }
     // 花呗不在这里出现 —— 它是记账时的一个付款方式，去明细里看
-    $('#bgDebts').innerHTML = (rows.length ? rows.map((d) => {
-      const isOwe = d.dir === 'owe';
-      const color = isOwe ? 'var(--red)' : '#2563eb';
-      const due = debtSpanText(d);
+    $('#bgDebts').innerHTML = (rows.length ? rows.map((c) => {
+      const open = debtOpen.has(c.id);
+      const due = c.dueDate ? debtSpanText({ dueDate: c.dueDate }) : '';
       const overdue = due.indexOf('逾期') === 0;
-      return `<div class="debt-card${isOwe ? '' : ' owed'}">
+      const badge = c.owed > 0 ? (c.owe > 0 ? '往来' : '借出') : (c.owe > 0 ? '我欠' : '已结清');
+      const badgeColor = c.owed > 0 && !(c.owe > 0) ? '#2563eb' : (c.owe > 0 ? 'var(--red)' : 'var(--txt3)');
+      const recs = c.recs.slice().reverse();
+      const detail = recs.map((r) => {
+        const k = r.debtKind || (r.debtDir === 'owed' ? (r.amount < 0 ? '借出' : '收回') : (r.amount > 0 ? '借入' : '还款'));
+        const pos = r.amount > 0;
+        return `<div class="dbt-rec">
+          <span class="d">${esc(String(r.date || '').slice(5))}</span>
+          <span class="t">${esc(k)}${r.debtNote ? ' · ' + esc(r.debtNote) : ''}${r.debtDue ? ' · 约定 ' + esc(r.debtDue) : ''}</span>
+          <span class="a${pos ? ' pos' : ''}">${pos ? '+' : '−'}${money(Math.abs(r.amount))}</span>
+          <button class="mini" data-act="debtop-edit" data-id="${r.id}" data-cid="${c.id}">改</button>
+          <button class="mini" data-act="debtop-del" data-id="${r.id}" data-cid="${c.id}">删</button>
+        </div>`;
+      }).join('');
+      const fold = `<button class="ev-fold" data-act="debt-list" data-id="${c.id}" aria-expanded="${open}">
+          <span>明细 ${c.recs.length} 笔</span>
+          <svg class="arw" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>` + (open
+          ? `<div class="ev-list debt-list">${detail || '<div class="ev-empty">还没有记过这一项</div>'}</div>`
+          : '');
+      return `<div class="debt-card">
         <div class="dc-top">
-          <span class="dc-dir" style="background:${color}">${isOwe ? '我欠' : '借出'}</span>
-          <span class="dc-name">${esc(d.name)}</span>
+          <span class="dc-dir" style="background:${badgeColor}">${badge}</span>
+          <span class="dc-name">${esc(c.name)}</span>
           ${due ? `<span class="dc-due${overdue ? ' over' : ''}">${esc(due)}</span>` : ''}
         </div>
         <div class="dc-num">
-          <b style="color:${color}">${money(d.left)}</b>
-          <span class="dc-unit">${isOwe ? '待还' : '待收'}</span>
+          ${c.owed > 0 ? `<b style="color:#2563eb">${money(c.owed)}</b><span class="dc-unit">待收</span>` : ''}
+          ${c.owe > 0 ? `<b style="color:var(--red)">${money(c.owe)}</b><span class="dc-unit">待还</span>` : ''}
+          ${c.done ? `<b style="color:var(--txt3)">0</b><span class="dc-unit">已结清</span>` : ''}
         </div>
-        <div class="dc-bar"><i style="width:${Math.max(2, Math.min(100, d.pct))}%;background:${color}"></i></div>
-        <div class="dc-sub">本金 ${money(d.amount)}${d.paid > 0 ? ` · ${isOwe ? '已还' : '已收'} ${money(d.paid)}` : ''}${d.dueDate ? ` · 约定 ${esc(d.dueDate)}` : ''}</div>
-        ${d.note ? `<div class="dc-note">${esc(d.note)}</div>` : ''}
+        ${c.note ? `<div class="dc-note">${esc(c.note)}</div>` : ''}
+        ${fold}
         <div class="acts">
-          <button class="mini pri" data-act="debt-repay" data-id="${d.id}">${isOwe ? '还一笔' : '收回一笔'}</button>
-          <button class="mini" data-act="debt-edit" data-id="${d.id}">改</button>
-          <button class="mini" data-act="debt-del" data-id="${d.id}">删</button>
+          <button class="mini" data-act="debt-new" data-id="${c.id}" data-kind="借出">借出</button>
+          <button class="mini" data-act="debt-new" data-id="${c.id}" data-kind="借入">借入</button>
+          ${c.owed > 0 ? `<button class="mini pri" data-act="debt-repay" data-id="${c.id}" data-kind="收回">收回一笔</button>` : ''}
+          ${c.owe > 0 ? `<button class="mini pri" data-act="debt-repay" data-id="${c.id}" data-kind="还款">还一笔</button>` : ''}
+          <button class="mini" data-act="debt-edit" data-id="${c.id}">修改</button>
         </div>
       </div>`;
     }).join('') : (credit > 0 ? '' : '<div class="empty" style="line-height:1.8">没有借款<br><span style="font-size:12px">借了钱、借出去钱、或用花呗付过，都会出现在这里</span></div>'));
@@ -5866,6 +6151,10 @@ const UI = (() => {
 
     const tmD = $('#setTermsD');
     if (tmD) tmD.textContent = TERMS[S.terms].name;
+    const daD = $('#setDebtArchiveD');
+    if (daD) daD.textContent = S.debtAutoArchive !== false ? '开 · 结清后从列表收起' : '关 · 已结清也留着';
+    const ddD = $('#setDebtAutoDelD');
+    if (ddD) ddD.textContent = S.debtAutoDelete === true ? '开 · 结清后删掉明细' : '关 · 保留明细';
     const op = S.opening || {};
     const opD = $('#setOpeningD');
     if (opD) opD.textContent = `${op.date || '—'} · 现金 ${money(op.cash || 0)} · 基金 ${money(op.fund || 0)}`;
@@ -5987,7 +6276,8 @@ const UI = (() => {
     $, $$, toast, esc, dayLabel, ymLabel,
     renderKPI, renderChips, renderDays, renderCharts, renderBudget,
     renderSettings, renderAll, switchView, openSheet, closeSheet, rowHTML, renderSmsBanner, renderRefund, renderPay, renderRepay, renderCreditDue,
-           applyMode, applyBg, setPreviewBg, renderStockTop, startStockPlay, stopPlay, toggleEvList, toggleFxList
+           applyMode, applyBg, setPreviewBg, renderStockTop, startStockPlay, stopPlay, toggleEvList, toggleFxList,
+           toggleDebtList
   };
 })();
 
@@ -6107,7 +6397,7 @@ const Log = (() => {
 /* 由 build_web.py 生成，跟着 app/version.txt 走 */
 window.APP_VERSION = '1.3.6';
 window.APP_CHANNEL = 'release';
-window.APP_BUILTIN = '1.3.6.15';
+window.APP_BUILTIN = '1.3.6.16';
 
 </script>
 <script>
@@ -6119,7 +6409,7 @@ window.APP_BUILTIN = '1.3.6.15';
    所以所有调用都要先判断插件在不在，缺了就降级成「手动下载」。
    ============================================================ */
 
-const UPDATE_SRC = 'https://YOUR_BUCKET.cos.ap-beijing.myqcloud.com/release.json';
+const UPDATE_SRC = 'https://001-1476051621.cos.ap-beijing.myqcloud.com/release.json';
 const UPDATE_CACHE_KEY = 'updateCache';
 
 const Update = (() => {
@@ -7306,6 +7596,7 @@ const Setup = (() => {
   function openEdit(id) {
     const r = S.records.find((x) => x.id === id);
     if (!r) return;
+    if (r.cat === '负债' && r.debtContactId) { openDebtOpSheet(r.debtContactId, r.debtKind || '借出', r); return; }
     UI.openSheet(`
       <h3>编辑</h3>
       <div class="field"><label>金额</label>
@@ -8093,50 +8384,62 @@ const Setup = (() => {
       }
     });
     $('#btnAddFixed').onclick = () => openFixedSheet(null);
-    $('#btnAddDebt').onclick = () => openDebtSheet(null);
+    $('#btnAddDebt').onclick = () => openDebtOpSheet(null, '借出', null);
     $('#btnDebtQuick').onclick = () => {
-      const rows = debtRows();
-      if (!rows.length) { openDebtSheet(null); return; }
+      const rows = contactRows({ includeSettled: S.debtAutoArchive === false });
+      if (!rows.length) { openDebtOpSheet(null, '借出', null); return; }
       UI.openSheet(`
         <h3>借钱 / 还钱</h3>
         <button class="btn" id="dqNew">＋ 新的借款 / 借出</button>
-        <div style="font-size:11.5px;color:var(--txt3);margin:14px 0 4px">已经欠着的</div>
-        ${rows.map((d) => {
-          const isOwe = d.dir === 'owe';
-          return `<div class="dq-row" data-repay="${d.id}">
-            <span class="dq-nm">${UI.esc(d.name)}</span>
-            <span class="dq-am" style="color:${isOwe ? 'var(--red)' : '#2563eb'}">${money(d.left)}</span>
-            <span class="dq-act">${isOwe ? '还一笔' : '收回一笔'}</span>
+        <div style="font-size:11.5px;color:var(--txt3);margin:14px 0 4px">按对象 · 还没结清的</div>
+        ${rows.map((c) => {
+          const bits = [];
+          if (c.owed > 0) bits.push(`<span style="color:#2563eb">待收 ${money(c.owed)}</span>`);
+          if (c.owe > 0) bits.push(`<span style="color:var(--red)">待还 ${money(c.owe)}</span>`);
+          if (c.done) bits.push('<span style="color:var(--txt3)">已结清</span>');
+          return `<div class="dq-row" data-contact="${c.id}">
+            <span class="dq-nm">${UI.esc(c.name)}</span>
+            <span class="dq-am">${bits.join(' · ')}</span>
+            <span class="dq-act">查看</span>
           </div>`;
         }).join('')}
+        <label class="dq-opt"><input type="checkbox" id="dqAutoDel" ${S.debtAutoDelete === true ? 'checked' : ''}> 结清后自动删除条目（明细也不留）</label>
         <button class="btn ghost" id="dqClose" style="margin-top:12px">取消</button>
       `);
-      $('#dqNew').onclick = () => openDebtSheet(null);
+      $('#dqNew').onclick = () => openDebtOpSheet(null, '借出', null);
       $('#dqClose').onclick = UI.closeSheet;
-      $$('#sheetIn [data-repay]').forEach((el) => {
-        el.onclick = () => {
-          const d = rows.find((x) => x.id === el.dataset.repay);
-          if (d) openRepaySheet(d);
-        };
+      $$('#sheetIn [data-contact]').forEach((el) => {
+        el.onclick = () => openDebtContactSheet(el.dataset.contact);
       });
+      const cb = $('#dqAutoDel');
+      if (cb) cb.onchange = async () => {
+        S.debtAutoDelete = cb.checked === true;
+        await DB.kvSet('debtAutoDelete', S.debtAutoDelete);
+        UI.toast(S.debtAutoDelete ? '已开启：结清后自动删除条目' : '已关闭：结清后保留明细');
+      };
     };
     $('#bgDebts').addEventListener('click', async (e) => {
       const el = e.target.closest('[data-act]');
       if (!el) return;
       const { act, id } = el.dataset;
-      if (act === 'credit-repay') { openCreditRepay(); return; }
-      const d = (S.debts || []).find((x) => x.id === id);
-      if (!d) return;
-      if (act === 'debt-repay') openRepaySheet(d);
-      if (act === 'debt-edit') openDebtSheet(d);
-      if (act === 'debt-del') {
-        if (!confirm(`删掉「${d.name}」？\n\n账本里那条流水会留着（钱确实动过），只从债务列表里移除。`)) return;
-        const nd = { ...d, deleted: true, updated_at: Date.now() };
-        await DB.put('debts', nd);
-        S.debts = await DB.all('debts');
+      if (act === 'debt-list') { UI.toggleDebtList(id); UI.renderBudget(); return; }
+      if (act === 'debt-new') { openDebtOpSheet(id, el.dataset.kind || '借出', null); return; }
+      if (act === 'debt-repay') { openDebtSettleSheet(id, el.dataset.kind || '收回'); return; }
+      if (act === 'debt-edit') { openDebtContactEditSheet(id); return; }
+      if (act === 'debtop-edit') {
+        const r = S.records.find((x) => x.id === id);
+        if (r) openDebtOpSheet(r.debtContactId || el.dataset.cid, r.debtKind || '借出', r);
+        return;
+      }
+      if (act === 'debtop-del') {
+        const r = S.records.find((x) => x.id === id);
+        if (!r) return;
+        if (!confirm('删除这笔「' + (r.text || '负债') + '」？\n\n现金和对象余额会一起改回来。')) return;
+        await deleteRecord(id);
+        await settleContactIfNeeded(r.debtContactId || '');
         await loadAll();
         UI.renderAll();
-        UI.toast('已移除');
+        UI.toast('已删除');
       }
     });
     // 空状态里那个「填固定支出」按钮
@@ -8258,6 +8561,24 @@ const Setup = (() => {
       };
     }
 
+    const daEl = $('#setDebtArchive');
+    if (daEl) {
+      daEl.onclick = async () => {
+        S.debtAutoArchive = S.debtAutoArchive === false;
+        await DB.kvSet('debtAutoArchive', S.debtAutoArchive);
+        UI.renderSettings(); UI.renderAll();
+        UI.toast(S.debtAutoArchive ? '已开启：结清后自动隐藏' : '已关闭：已结清也保留显示');
+      };
+    }
+    const ddEl = $('#setDebtAutoDel');
+    if (ddEl) {
+      ddEl.onclick = async () => {
+        S.debtAutoDelete = S.debtAutoDelete !== true;
+        await DB.kvSet('debtAutoDelete', S.debtAutoDelete);
+        UI.renderSettings();
+        UI.toast(S.debtAutoDelete ? '已开启：结清后自动删除条目' : '已关闭：结清后保留明细');
+      };
+    }
     const lkEl = $('#setLook');
     if (lkEl) lkEl.onclick = openLookSheet;
 
@@ -8830,7 +9151,7 @@ const Setup = (() => {
   }
 
   /* ---------- 匿名使用统计 ---------- */
-  const STAT_URL = 'https://YOUR_BUCKET.cos.ap-beijing.myqcloud.com/stat.gif';
+  const STAT_URL = 'https://001-1476051621.cos.ap-beijing.myqcloud.com/stat.gif';
 
   function randHex(n) {
     const a = new Uint8Array(Math.ceil(n / 2));
@@ -9096,7 +9417,7 @@ const Setup = (() => {
   }
 
   /* ---------- 反馈问题（带日志发邮件） ---------- */
-  /** 从 UA 里抠出「Android 16 · 23000XXXXX」这种可读信息 */
+  /** 从 UA 里抠出「Android 16 · 23116PN5BC」这种可读信息 */
   function devInfo() {
     const ua = navigator.userAgent || '';
     const av = (ua.match(/Android ([\d.]+)/) || [])[1];
@@ -9126,7 +9447,7 @@ const Setup = (() => {
           border-radius:11px;background:var(--card);color:var(--txt);font:14px/1.6 inherit;resize:vertical"></textarea>
       </div>
       <div class="sm" style="color:var(--txt3);margin:2px 0 10px;line-height:1.6">
-        收件人：feedback@example.com<br>
+        收件人：wonuofa@qq.com<br>
         <span id="fbLen">日志 0 字</span>
       </div>
       <button class="btn" id="fbSend">用邮件发送</button>
@@ -9210,7 +9531,7 @@ const Setup = (() => {
           + kept.join('\n');
         trunc = true;
       }
-      const url = 'mailto:feedback@example.com'
+      const url = 'mailto:wonuofa@qq.com'
         + '?subject=' + encodeURIComponent('记账 App 反馈 v' + info.app)
         + '&body=' + encodeURIComponent(body);
       if (trunc) {
@@ -9224,7 +9545,7 @@ const Setup = (() => {
           : '已打开邮件 App，检查一下内容再点发送。';
       } catch (e) {
         const tip = $('#fbTip');
-        if (tip) tip.textContent = '打不开邮件 App。点「复制全部」，自己发到 feedback@example.com 也行。';
+        if (tip) tip.textContent = '打不开邮件 App。点「复制全部」，自己发到 wonuofa@qq.com 也行。';
       }
     };
 
@@ -9232,7 +9553,7 @@ const Setup = (() => {
       const { head, logs } = await buildText();
       try {
         await navigator.clipboard.writeText(head + '\n' + logs);
-        UI.toast('已复制，发到 feedback@example.com');
+        UI.toast('已复制，发到 wonuofa@qq.com');
       } catch (e) {
         UI.toast('复制失败，试试长按选中');
       }
@@ -9583,75 +9904,125 @@ const Setup = (() => {
     await paint();
   }
 
-  /* ---------- 债务 ---------- */
-  async function openDebtSheet(d) {
-    const it = d || { dir: 'owe', name: '', amount: '', startDate: todayISO(), dueDate: '', note: '' };
-    let dir = it.dir;
+  /* ---------- 债务：对象 + 操作流水 ---------- */
+  const DEBT_META = {
+    '借出': { dir: 'owed', sign: -1, hint: '钱出去了，别人欠我' },
+    '借入': { dir: 'owe', sign: 1, hint: '钱进来了，我欠别人' },
+    '收回': { dir: 'owed', sign: 1, hint: '别人还我，现金回来' },
+    '还款': { dir: 'owe', sign: -1, hint: '我还钱，现金出去' },
+  };
+  function debtKindOf(r) {
+    if (r.debtKind && DEBT_META[r.debtKind]) return r.debtKind;
+    if (r.debtDir === 'owed') return r.amount < 0 ? '借出' : '收回';
+    return r.amount > 0 ? '借入' : '还款';
+  }
+
+  /** 新建 / 修改一笔借款或借出（借出↔借入、收回↔还款之间可以改方向） */
+  function openDebtOpSheet(cid, kind, rec) {
+    const editing = !!rec;
+    const c0 = cid ? debtContactById(cid) : null;
+    if (editing) {
+      if (!rec.debtContactId) { UI.toast('这笔历史流水还没关联对象'); return; }
+      kind = debtKindOf(rec);
+    }
+    let curKind = kind || '借出';
+    const isPrincipal = curKind === '借出' || curKind === '借入';
+    const others = debtContactsAll().filter((c) => c.id !== cid);
+    const pair = isPrincipal ? ['借出', '借入'] : ['收回', '还款'];
     const paint = () => {
-      $$('#sheetIn [data-dir]').forEach((b) => {
-        b.classList.toggle('pri', b.dataset.dir === dir);
+      $$('#sheetIn [data-k]').forEach((b) => {
+        const on = b.dataset.k === curKind;
+        b.classList.toggle('pri', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-      $('#dDirHint').textContent = dir === 'owe' ? '钱进来了，将来要还' : '钱出去了，将来要收';
+      const h = $('#dKindHint'); if (h) h.textContent = DEBT_META[curKind].hint;
     };
     UI.openSheet(`
-      <h3>${d ? '改这笔' : '记一笔借入 / 借出'}</h3>
+      <h3>${editing ? '改这笔' : (c0 ? '记一笔 · ' + UI.esc(c0.name) : '新的借款 / 借出')}</h3>
+      ${editing || c0 ? `<div class="sm" style="color:var(--txt3);margin:-4px 0 10px">对方：<b style="color:var(--txt)">${UI.esc(c0 ? c0.name : (debtContactById(rec.debtContactId) || {}).name || '')}</b></div>` : `
+        <div class="field"><label>对方（对象）</label>
+          <input id="dName" list="dContactList" placeholder="比如：李 / 萧" autocomplete="off">
+          <datalist id="dContactList">${others.map((c) => `<option value="${UI.esc(c.name)}"></option>`).join('')}</datalist>
+          ${others.length ? `<div class="chips" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${others.map((c) => `<button class="chip" type="button" data-pick="${UI.esc(c.name)}">${UI.esc(c.name)}</button>`).join('')}</div>` : ''}
+        </div>`}
       <div class="frow"><label>方向</label>
         <div style="display:flex;gap:8px">
-          <button class="mini" data-dir="owe">我欠别人</button>
-          <button class="mini" data-dir="owed">别人欠我</button>
+          ${pair.map((k) => `<button class="mini" type="button" data-k="${k}">${k}</button>`).join('')}
         </div></div>
-      <div class="sm" id="dDirHint" style="color:var(--txt3);margin:-4px 0 10px"></div>
-      <div class="frow"><label>名目</label><input id="dName" value="${UI.esc(it.name)}" placeholder="向谁借的 / 借给谁"></div>
-      <div class="frow"><label>金额</label><input id="dAmt" type="number" inputmode="decimal" value="${it.amount || ''}" placeholder="0"></div>
-      <div class="frow"><label>${'日期'}</label><input id="dStart" type="date" value="${it.startDate || todayISO()}"></div>
-      <div class="frow"><label>约定还清</label><input id="dDue" type="date" value="${it.dueDate || ''}"></div>
-      <div class="frow"><label>备注</label><input id="dNote" value="${UI.esc(it.note || '')}" placeholder="怎么还 / 为什么借（可不填）"></div>
+      <div class="sm" id="dKindHint" style="color:var(--txt3);margin:-4px 0 10px"></div>
+      <div class="frow"><label>金额</label><input id="dAmt" type="number" inputmode="decimal" value="${editing ? r2(Math.abs(rec.amount)) : ''}" placeholder="0"></div>
+      <div class="frow"><label>日期</label><input id="dStart" type="date" value="${editing ? rec.date : todayISO()}"></div>
+      <div class="frow" id="dDueRow"><label>约定还清（可不填）</label><input id="dDue" type="date" value="${editing ? (rec.debtDue || '') : ''}"></div>
+      <div class="frow"><label>备注（可不填）</label><input id="dNote" value="${editing ? UI.esc(rec.debtNote || '') : ''}" placeholder="为什么借 / 怎么还"></div>
       <div class="acts">
         <button class="btn pri" id="dSave">保存</button>
         <button class="btn ghost" id="dCancel">取消</button>
       </div>
     `);
-    paint();
-    $$('#sheetIn [data-dir]').forEach((b) => { b.onclick = () => { dir = b.dataset.dir; paint(); }; });
+    const syncDue = () => { const row = $('#dDueRow'); if (row) row.style.display = (curKind === '借出' || curKind === '借入') ? '' : 'none'; };
+    paint(); syncDue();
+    $$('#sheetIn [data-k]').forEach((b) => {
+      b.onclick = () => { curKind = b.dataset.k; paint(); syncDue(); };
+    });
+    $$('#sheetIn [data-pick]').forEach((b) => {
+      b.onclick = () => { const inp = $('#dName'); if (inp) inp.value = b.dataset.pick; };
+    });
     $('#dCancel').onclick = UI.closeSheet;
     $('#dSave').onclick = async () => {
-      const name = $('#dName').value.trim() || (dir === 'owe' ? '借款' : '借出');
-      const amt = Number($('#dAmt').value);
-      if (!(amt > 0)) { UI.toast('金额要大于 0'); return; }
-      const startDate = $('#dStart').value || todayISO();
-      const dueDate = $('#dDue').value || '';
-      const obj = {
-        id: d ? d.id : uid(), dir, name,
-        amount: r2(amt), paid: d ? (d.paid || 0) : 0,
-        startDate, dueDate, note: $('#dNote').value.trim(), deleted: false, updated_at: Date.now(),
-      };
-      await DB.put('debts', obj);
-      S.debts = await DB.all('debts');
-      if (!d) {
-        // 第一次记才生成流水：借入 = 现金正，借出 = 现金负
-        await addRecord({
-          date: startDate,
-          text: (dir === 'owe' ? '借入 · ' : '借出 · ') + name,
-          amount: dir === 'owe' ? amt : -amt,
-          cat: '负债',
-          debtDir: dir,
+      let c = c0;
+      if (!editing && !c) {
+        const nm = ($('#dName') && $('#dName').value || '').trim();
+        if (!nm) { UI.toast('写个对方的名字', true); return; }
+        c = await ensureDebtContact(nm);
+        if (!c) { UI.toast('名字不对', true); return; }
+      }
+      if (!c) { UI.toast('对象不存在', true); return; }
+      const amt = parseAmt($('#dAmt').value);
+      if (!isFinite(amt) || !(amt > 0)) { UI.toast('金额要大于 0', true); return; }
+      const meta = DEBT_META[curKind];
+      // 收回 / 还款不能超过可收 / 可还（编辑时把原记录先加回去）
+      if (curKind === '收回' || curKind === '还款') {
+        const t = contactTotals(c.id);
+        const base = curKind === '收回' ? t.owed : t.owe;
+        const oldSame = editing && (rec.debtKind || debtKindOf(rec)) === curKind ? Math.abs(rec.amount) : 0;
+        const max = r2(base + oldSame);
+        if (amt > max + 0.005) { UI.toast(`最多${curKind} ${money(max)}`, true); return; }
+      }
+      const date = $('#dStart').value || todayISO();
+      const due = (curKind === '借出' || curKind === '借入') ? ($('#dDue').value || '') : '';
+      const note = ($('#dNote').value || '').trim();
+      const text = note ? `${curKind} · ${c.name} · ${note}` : `${curKind} · ${c.name}`;
+      if (editing) {
+        await updateRecord(rec.id, {
+          amount: meta.sign * amt, date, text,
+          debtDir: meta.dir, debtKind: curKind, debtContactId: c.id,
+          debtDue: due, debtNote: note,
         });
+        if (S.debtAutoDelete) await settleContactIfNeeded(c.id);
+      } else {
+        await addDebtOp({ contactId: c.id, kind: curKind, amount: amt, date, dueDate: due, note });
+        if (S.debtAutoDelete) await settleContactIfNeeded(c.id);
       }
       UI.closeSheet();
       await loadAll();
       UI.renderAll();
-      UI.toast('已记下');
+      UI.toast(editing ? '已保存' : '已记下');
     };
   }
 
-  async function openRepaySheet(d) {
-    const isOwe = d.dir === 'owe';
-    const left = r2(d.amount - (d.paid || 0));
+  /** 收回一笔 / 还一笔（对象层面） */
+  function openDebtSettleSheet(cid, kind) {
+    const c = debtContactById(cid);
+    if (!c) return;
+    const t = contactTotals(cid);
+    const left = r2(kind === '收回' ? t.owed : t.owe);
+    if (!(left > 0)) { UI.toast('这笔已经结清了'); return; }
     UI.openSheet(`
-      <h3>${isOwe ? '还一笔' : '收回一笔'} · ${UI.esc(d.name)}</h3>
-      <div class="sm" style="color:var(--txt3);margin:-4px 0 10px">还差 ${money(left)}</div>
+      <h3>${kind}一笔 · ${UI.esc(c.name)}</h3>
+      <div class="sm" style="color:var(--txt3);margin:-4px 0 10px">可${kind} ${money(left)}</div>
       <div class="frow"><label>金额</label><input id="rAmt" type="number" inputmode="decimal" value="${left}" placeholder="0"></div>
       <div class="frow"><label>日期</label><input id="rDate" type="date" value="${todayISO()}"></div>
+      <div class="frow"><label>备注（可不填）</label><input id="rNote" placeholder="比如：微信还了一半"></div>
       <div class="acts">
         <button class="btn pri" id="rSave">记账</button>
         <button class="btn ghost" id="rCancel">取消</button>
@@ -9662,24 +10033,124 @@ const Setup = (() => {
     `);
     $('#rCancel').onclick = UI.closeSheet;
     $('#rSave').onclick = async () => {
-      const amt = Number($('#rAmt').value);
-      if (!(amt > 0)) { UI.toast('金额要大于 0'); return; }
+      const amt = parseAmt($('#rAmt').value);
+      if (!isFinite(amt) || !(amt > 0)) { UI.toast('金额要大于 0'); return; }
+      if (amt > left + 0.005) { UI.toast(`最多${kind} ${money(left)}`); return; }
       const date = $('#rDate').value || todayISO();
-      const nd = { ...d, paid: r2((d.paid || 0) + amt), updated_at: Date.now() };
-      if (nd.paid > nd.amount) nd.paid = nd.amount;
-      await DB.put('debts', nd);
-      S.debts = await DB.all('debts');
-      await addRecord({
-        date,
-        text: (isOwe ? '还 · ' : '收回 · ') + d.name,
-        amount: isOwe ? -amt : amt,
-        cat: '负债',
-        debtDir: d.dir,
-      });
+      const note = ($('#rNote').value || '').trim();
+      await addDebtOp({ contactId: cid, kind, amount: amt, date, note });
+      const removed = await settleContactIfNeeded(cid);
       UI.closeSheet();
       await loadAll();
       UI.renderAll();
-      UI.toast(isOwe ? '已记还款' : '已记收回');
+      UI.toast(removed ? '已结清，并自动删除条目' : (kind === '收回' ? '已记收回' : '已记还款'));
+    };
+  }
+
+  /** 从首页「借钱 / 还钱」点进一个对象：看余额、明细、直接操作 */
+  function openDebtContactSheet(cid) {
+    const c = contactRows({ includeSettled: true }).find((x) => x.id === cid);
+    if (!c) return;
+    const recs = c.recs.slice().reverse();
+    const detail = recs.map((r) => {
+      const k = debtKindOf(r);
+      const pos = r.amount > 0;
+      return `<div class="dbt-rec">
+        <span class="d">${UI.esc(String(r.date || '').slice(5))}</span>
+        <span class="t">${UI.esc(k)}${r.debtNote ? ' · ' + UI.esc(r.debtNote) : ''}${r.debtDue ? ' · 约定 ' + UI.esc(r.debtDue) : ''}</span>
+        <span class="a${pos ? ' pos' : ''}">${pos ? '+' : '−'}${money(Math.abs(r.amount))}</span>
+        <button class="mini" data-dact="op-edit" data-id="${r.id}">改</button>
+        <button class="mini" data-dact="op-del" data-id="${r.id}">删</button>
+      </div>`;
+    }).join('');
+    UI.openSheet(`
+      <h3>${UI.esc(c.name)}</h3>
+      <div class="sm" style="color:var(--txt3);margin:-4px 0 12px;line-height:1.7">
+        ${c.owed > 0 ? `待收 <b style="color:#2563eb">${money(c.owed)}</b>　` : ''}
+        ${c.owe > 0 ? `待还 <b style="color:var(--red)">${money(c.owe)}</b>　` : ''}
+        ${c.done ? '已结清' : ''}
+        ${c.note ? `<br>${UI.esc(c.note)}` : ''}
+      </div>
+      <div class="acts" style="flex-wrap:wrap">
+        <button class="mini" data-dact="new" data-kind="借出">借出一笔</button>
+        <button class="mini" data-dact="new" data-kind="借入">借入一笔</button>
+        ${c.owed > 0 ? `<button class="mini pri" data-dact="settle" data-kind="收回">收回一笔</button>` : ''}
+        ${c.owe > 0 ? `<button class="mini pri" data-dact="settle" data-kind="还款">还一笔</button>` : ''}
+        <button class="mini" data-dact="edit">修改对象</button>
+      </div>
+      <div class="ev-list debt-list" style="margin-top:10px">${detail || '<div class="ev-empty">还没有明细</div>'}</div>
+      <button class="btn ghost" id="dcClose" style="margin-top:12px">关闭</button>
+    `);
+    $('#dcClose').onclick = UI.closeSheet;
+    $$('#sheetIn [data-dact]').forEach((el) => {
+      el.onclick = () => {
+        const a = el.dataset.dact;
+        if (a === 'new') openDebtOpSheet(cid, el.dataset.kind || '借出', null);
+        if (a === 'settle') openDebtSettleSheet(cid, el.dataset.kind || '收回');
+        if (a === 'edit') openDebtContactEditSheet(cid);
+        if (a === 'op-edit') {
+          const r = S.records.find((x) => x.id === el.dataset.id);
+          if (r) openDebtOpSheet(cid, debtKindOf(r), r);
+        }
+        if (a === 'op-del') {
+          const id = el.dataset.id;
+          const r = S.records.find((x) => x.id === id);
+          if (!r) return;
+          if (!confirm('删除这笔「' + (r.text || '负债') + '」？\n\n现金和对象余额会一起改回来。')) return;
+          deleteRecord(id).then(async () => {
+            await settleContactIfNeeded(cid);
+            await loadAll(); UI.renderAll();
+            if (debtContactById(cid)) openDebtContactSheet(cid); else UI.closeSheet();
+            UI.toast('已删除');
+          });
+        }
+      };
+    });
+  }
+
+  /** 修改对象名字 / 备注 / 删除对象（连同名下明细） */
+  function openDebtContactEditSheet(cid) {
+    const c = debtContactById(cid);
+    if (!c) return;
+    const n = contactDebtRecords(cid).length;
+    UI.openSheet(`
+      <h3>修改对象</h3>
+      <div class="frow"><label>对方名字</label><input id="cName" value="${UI.esc(c.name)}"></div>
+      <div class="frow"><label>备注</label><input id="cNote" value="${UI.esc(c.note || '')}" placeholder="可不填"></div>
+      <div class="acts">
+        <button class="btn pri" id="cSave">保存</button>
+        <button class="btn ghost" id="cCancel">取消</button>
+      </div>
+      <button class="btn danger" id="cDel" style="margin-top:10px">删除对象和名下 ${n} 笔明细</button>
+      <div class="sm" style="color:var(--txt3);line-height:1.6;margin-top:8px">
+        删除会连同这个对象下的借款/还款流水一起删除，现金会按实际记录恢复。
+      </div>
+    `);
+    $('#cCancel').onclick = UI.closeSheet;
+    $('#cSave').onclick = async () => {
+      const nm = ($('#cName').value || '').trim();
+      if (!nm) { UI.toast('名字不能为空', true); return; }
+      const dup = debtContactsAll().find((x) => x.id !== c.id && x.name === nm);
+      if (dup) { UI.toast('已经有同名对象了', true); return; }
+      const patchC = { ...c, name: nm, note: ($('#cNote').value || '').trim(), updated_at: Date.now() };
+      await DB.put('debtContacts', patchC);
+      // 流水的标题也一起改名
+      const recs = contactDebtRecords(cid);
+      for (const r of recs) {
+        const k = debtKindOf(r);
+        const text = r.debtNote ? `${k} · ${nm} · ${r.debtNote}` : `${k} · ${nm}`;
+        await updateRecord(r.id, { text });
+      }
+      UI.closeSheet();
+      await loadAll(); UI.renderAll(); UI.toast('已保存');
+    };
+    $('#cDel').onclick = async () => {
+      if (!confirm(`删除对象「${c.name}」和名下 ${n} 笔明细？\n\n对应流水会一起删除，现金和余额会恢复。`)) return;
+      const recs = contactDebtRecords(cid);
+      for (const r of recs) await deleteRecord(r.id);
+      await DB.put('debtContacts', { ...c, deleted: true, updated_at: Date.now() });
+      UI.closeSheet();
+      await loadAll(); UI.renderAll(); UI.toast('已删除');
     };
   }
 
