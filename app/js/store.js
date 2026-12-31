@@ -1485,10 +1485,12 @@ function evRows(ym, withArchived) {
     const balance = r2(funded - net);
     // 还差 = 下限 - 已存；已花不重复扣，那笔钱本来就在钱包里
     const need = done ? 0 : Math.max(0, r2(lo - funded));
-    const pct = hi > 0 ? Math.min(100, funded / hi * 100) : 0;
+    // 已存进度不封顶：已存 600 / 目标 400 要显示 150%，不能按 100% 混过去
+    // （进度条宽度由界面自己封顶；负数余额另说）
+    const pct = hi > 0 ? funded / hi * 100 : 0;
     const loPct = hi > 0 ? Math.min(100, lo / hi * 100) : 0;
-    // 余额条：还剩多少 / 目标。负数（花超了）宽度按 0 算，靠颜色提示
-    const balPct = hi > 0 ? Math.max(0, Math.min(100, balance / hi * 100)) : 0;
+    // 余额条：还剩多少 / 目标。负数（花超了）按 0 算，靠颜色提示
+    const balPct = hi > 0 ? Math.max(0, balance / hi * 100) : 0;
     return {
       ...e, lo, hi, funded, spent, back, net, balance, need, done, hits,
       pct, loPct, balPct, exact: hi <= lo

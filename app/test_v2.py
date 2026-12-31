@@ -388,6 +388,18 @@ async def main():
         assert abs(s0['need'] - 500) < 0.01
         assert abs((s0['balance'] + s0['need']) - 680) < 0.01, '余额+还差 应等于 下限−已花'
 
+        # 预算页「另有未来的活动还要占 X」：只算还没锁住的「还差」，
+        # 不能把已存余额（已从现金扣过）再加一遍
+        plan = await pg.evaluate("""() => {
+            const b = budgetState();
+            return { txt: document.querySelector('#bgAllPlan').innerText,
+                     need: money(Math.round((b.evNeed - b.evNeedMonth) * 100) / 100),
+                     old: money(Math.round((b.lockedAll - b.locked) * 100) / 100) };
+        }""")
+        print('[未来活动]', plan)
+        assert plan['txt'].find(plan['need']) >= 0, '未来活动占款没按还差算：' + plan['txt']
+        assert plan['need'] != plan['old'] or plan['txt'].find(plan['old']) < 0
+
         await pg.click('#bgEvents [data-act="ev-edit"][data-id="%s"]' % ev0['id'])
         await pg.wait_for_timeout(300)
         await pg.fill('#vFunded', '1200')      # 直接改成 1200，越过下限
@@ -438,6 +450,28 @@ async def main():
         assert '已存' in card
         assert nbar == 2, '应该有两条进度条（已存 / 还剩），实际 %d' % nbar
         assert '微信零钱' in card, '卡片没显示存放位置'
+
+        # 已存超过目标：百分比不能封顶在 100%（已存 1500 / 目标 1200 = 125%）
+        await pg.click('#bgEvents [data-act="ev-edit"][data-id="%s"]' % ev0['id'])
+        await pg.wait_for_timeout(300)
+        await pg.fill('#vFunded', '1500')
+        await pg.click('#vSave')
+        await pg.wait_for_timeout(450)
+        over = await pg.evaluate("""() => {
+            const r = evRows(S.month).find(x => x.id === '%s');
+            const el = [...document.querySelectorAll('#bgEvents .pitem')].find(x => x.textContent.includes('测试旅行'));
+            return { pct: r.pct, txt: el ? el.innerText : '', w: el ? el.querySelector('.bar-row .bar>i').style.width : '' };
+        }""" % ev0['id'])
+        print('[活动] 超存', over['pct'])
+        assert over['pct'] > 124.9, '已存百分比仍被封顶'
+        assert '125%' in over['txt'], '卡片没显示真实的 125%'
+        assert over['w'] == '100%', '进度条宽度没封顶（应满格 100%）'
+        # 改回 1200，别影响后面的锁定断言
+        await pg.click('#bgEvents [data-act="ev-edit"][data-id="%s"]' % ev0['id'])
+        await pg.wait_for_timeout(300)
+        await pg.fill('#vFunded', '1200')
+        await pg.click('#vSave')
+        await pg.wait_for_timeout(450)
 
         # 记账页：归属 chip 出现
         await pg.click('.nav button[data-v="ledger"]')
