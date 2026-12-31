@@ -835,7 +835,9 @@ const UI = (() => {
       ? `可用 ${money(b.available)} − 已锁定 ${money(b.locked)} = <b>${minus(b.free)}</b>`
       : `${money(r2(b.cash - b.lockedEv))} + ${money(b.incoming)} − ${money(b.locked)} = <b>${minus(b.free)}</b>`;
 
-    const restAll = Math.round((b.lockedAll - b.locked) * 100) / 100;
+    // 「未来活动还要占」只算还没锁住的「还差」——
+    // 已存余额早就从现金里扣掉了（lockedEv），再加回来就是重复计算。
+    const restAll = Math.round(((b.evNeed || 0) - (b.evNeedMonth || 0)) * 100) / 100;
     const nothing = !b.fixedRows.length && !b.evRows.length && !b.income.length;
     if (nothing) {
       // 空状态：说清楚这个数为什么不准，给一个动作。不铺排、不劝。
@@ -955,8 +957,11 @@ const UI = (() => {
       }
       const goal = e.exact ? `目标 ${money(e.hi)}` : `大概 ${money(e.lo)}–${money(e.hi)}`;
       // 两条进度条：一条看「攒到哪了」，一条看「还剩多少能花」
-      const pct = e.pct;                                   // 已存 / 目标
-      const balPct = e.balPct;                             // 余额 / 目标
+      const pct = e.pct;                                   // 已存 / 目标（不封顶）
+      const balPct = e.balPct;                             // 余额 / 目标（不封顶）
+      const pctTxt = pct > 100 ? String(Math.round(pct * 10) / 10) : String(Math.round(pct));
+      const pctCls = pct >= 130 ? 'purple' : pct > 100 ? 'over' : '';
+      const balTxt = balPct > 100 ? String(Math.round(balPct * 10) / 10) : String(Math.round(balPct));
       const storeTag = e.store ? `<span class="tag gray">${esc(e.store)}</span>` : '';
 
       // 这个活动下面的每一笔（花出去的 + 退回来的），点一行能进去改
@@ -1020,14 +1025,14 @@ const UI = (() => {
 
         <div class="bar-row">
           <span class="bl">已存</span>
-          <div class="bar"><i style="width:${Math.round(pct)}%"></i>
+          <div class="bar"><i class="${pctCls}" style="width:${Math.min(100, Math.round(pct))}%"></i>
             ${!e.exact ? `<u class="lo" style="left:${Math.round(e.loPct)}%"></u>` : ''}</div>
-          <span class="bv">${Math.round(pct)}%</span>
+          <span class="bv">${pctTxt}%</span>
         </div>
         <div class="bar-row">
           <span class="bl">还剩</span>
-          <div class="bar alt"><i class="${e.balance < 0 ? 'over' : ''}" style="width:${Math.round(balPct)}%"></i></div>
-          <span class="bv">${Math.round(balPct)}%</span>
+          <div class="bar alt"><i class="${e.balance < 0 ? 'over' : ''}" style="width:${Math.min(100, Math.round(balPct))}%"></i></div>
+          <span class="bv">${balTxt}%</span>
         </div>
 
         <div class="acts">

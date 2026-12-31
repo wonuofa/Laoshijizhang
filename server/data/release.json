@@ -6,6 +6,15 @@
   "apkMd5": "",
   "notes": [
     {
+      "v": "1.3.7.1",
+      "type": "bundle",
+      "date": "2026-12-31",
+      "items": [
+        "修：活动钱包的「已存」百分比不再卡在 100% —— 已存 600 / 目标 400 现在显示 150%，进度条满格并跟着变色",
+        "修：预算页「另有未来的活动还要占」把已经扣过的活动余额又算了一遍（原来显示 5,600，实际还要占 3,400.96）"
+      ]
+    },
+    {
       "v": "1.3.7.0",
       "type": "app",
       "date": "2026-12-30",
@@ -930,7 +939,7 @@
       ]
     }
   ],
-  "bundleVersion": "1.3.7.0",
+  "bundleVersion": "1.3.7.1",
   "bundleUrl": "https://YOUR_BUCKET.cos.ap-beijing.myqcloud.com/bundle.zip",
-  "bundleChecksum": "b39cb9016cc034cf77208c6316e53b14f6c7ddd780ec2dda84fc736e4452ed9b"
+  "bundleChecksum": "3774dca92f389476524ce6621e9e4cd911f56e309f81a4f992f23cf284875791"
 }

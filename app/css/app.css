@@ -262,7 +262,7 @@ canvas{display:block;width:100%}
 .bar-row{display:flex;align-items:center;gap:8px;margin-top:7px}
 .bar-row .bl{font-size:10.5px;color:var(--txt3);width:22px;flex:none}
 .bar-row .bar{flex:1;margin-top:0;height:5px}
-.bar-row .bv{font-size:10.5px;color:var(--txt3);width:30px;text-align:right;flex:none}
+.bar-row .bv{font-size:10.5px;color:var(--txt3);width:38px;text-align:right;flex:none}
 .bar.alt>i{background:var(--blue);opacity:.7}
 .bar.alt>i.over{background:var(--red);opacity:1}
 
