@@ -428,12 +428,14 @@ async function exportForAI() {
     L.push(`## 八、活动钱包（${bs.ym}）`);
     L.push('');
     if (bs.evRows && bs.evRows.length) {
-      L.push('| 活动 | 目标范围 | 已存 | 已花 | 余额 | 占用可用现金 |');
-      L.push('|---|---|---|---|---|---|');
+      L.push('| 活动 | 目标范围 | 已存 | 已花 | 已回 | 余额 | 占用可用现金 |');
+      L.push('|---|---|---|---|---|---|---|');
       for (const e of bs.evRows) {
         const range = e.exact ? fmAI(e.hi) : `${fmAI(e.lo)}–${fmAI(e.hi)}`;
-        L.push(`| ${cellAI(e.name)} | ${range} | ${fmAI(e.funded)} | ${fmAI(e.spent)} | ${fmAI(e.balance)} | ${e.separate === true ? '是' : '否'} |`);
+        L.push(`| ${cellAI(e.name)} | ${range} | ${fmAI(e.funded)} | ${fmAI(e.spent)} | ${fmAI(e.back)} | ${fmAI(e.balance)} | ${e.separate === true ? '是' : '否'} |`);
       }
+      L.push('');
+      L.push('已花 = 打标签的支出总额；已回 = 打标签的退款 / AA 回款；余额 = 已存 − 已花 + 已回（负数=花超了）。');
     } else {
       L.push('（没有活动钱包）');
     }

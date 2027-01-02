@@ -28,6 +28,18 @@ async def main():
         pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
         pg.on('console', lambda m: errs.append('CONSOLE ' + m.text[:160]) if m.type == 'error' else None)
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        # 种子数据在 2026-12；把「今天」钉在 2026-12-30，测试的 todayISO() / 本月断言才不随真实日期漂
+        await pg.add_init_script("""
+          (() => {
+            const FIXED = new Date('2026-12-30T12:00:00+08:00').getTime();
+            const _Date = Date;
+            class FakeDate extends _Date {
+              constructor(...args) { if (args.length === 0) super(FIXED); else super(...args); }
+              static now() { return FIXED; }
+            }
+            window.Date = FakeDate;
+          })();
+        """)
 
         await pg.goto(URL, wait_until='networkidle')
         await pg.wait_for_timeout(1000)
@@ -472,6 +484,32 @@ async def main():
         await pg.fill('#vFunded', '1200')
         await pg.click('#vSave')
         await pg.wait_for_timeout(450)
+
+        # 花超（已存 − 已花 + 已回 < 0）：不能再写「还剩 −X / 够了」，要显示「超 X」；
+        # 而且花超后这个活动的本月锁定要归 0，不能变负数去抬高「能自由花」
+        lock_before = await pg.evaluate("() => budgetState().evLockMonth")
+        big_id = await pg.evaluate("""async () => {
+            const r = await addRecord({ date: todayISO(), text: '测试大额支出', amount: -1400, cat: '玩乐', pool: '%s' });
+            UI.renderBudget();
+            return r.id;
+        }""" % ev0['id'])
+        await pg.wait_for_timeout(300)
+        over2 = await pg.evaluate("""() => {
+            const r = evRows(S.month).find(x => x.id === '%s');
+            const el = [...document.querySelectorAll('#bgEvents .pitem')].find(x => x.textContent.includes('测试旅行'));
+            return { balance: r.balance, txt: el ? el.innerText : '', lockM: budgetState().evLockMonth };
+        }""" % ev0['id'])
+        print('[活动] 花超', over2['balance'], '锁定', lock_before, '→', over2['lockM'])
+        assert over2['balance'] < 0
+        assert '超 ' in over2['txt'] and '够了' not in over2['txt'], '花超了卡片还写「够了」：' + over2['txt']
+        assert '已花超过已存' in over2['txt'], '花超了没标出来'
+        assert abs((lock_before - over2['lockM']) - 1080) < 0.01, '花超后锁定没有归 0，反而把多花的钱加回可分配了'
+        await pg.evaluate("""async (id) => {
+            await deleteRecord(id);
+            await loadAll();
+            UI.renderBudget();
+        }""", big_id)
+        await pg.wait_for_timeout(300)
 
         # 记账页：归属 chip 出现
         await pg.click('.nav button[data-v="ledger"]')

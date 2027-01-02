@@ -6,6 +6,16 @@
   "apkMd5": "",
   "notes": [
     {
+      "v": "1.3.7.2",
+      "type": "bundle",
+      "date": "2027-01-02",
+      "items": [
+        "修：活动钱包花超时卡片还写「够了 / 还剩 −X」——现在显示红字「超 294.45」「已花超过已存」",
+        "修：活动钱包花超后，多花的钱变负数去抵别的活动，反而把「可分配 / 能自由花」抬高；现在花超的活动锁定记 0",
+        "修：给 AI 的数据包活动钱包表补「已回」一列（原来只有已花总额，没扣退款 / 回款，跟余额对不上）；卡片「已退」改叫「已回」"
+      ]
+    },
+    {
       "v": "1.3.7.1",
       "type": "bundle",
       "date": "2026-12-31",
@@ -939,7 +949,7 @@
       ]
     }
   ],
-  "bundleVersion": "1.3.7.1",
+  "bundleVersion": "1.3.7.2",
   "bundleUrl": "https://YOUR_BUCKET.cos.ap-beijing.myqcloud.com/bundle.zip",
-  "bundleChecksum": "3774dca92f389476524ce6621e9e4cd911f56e309f81a4f992f23cf284875791"
+  "bundleChecksum": "4a9546b6b27c014f8549a5ac584fded166624164d32d98b474565969920efcaf"
 }

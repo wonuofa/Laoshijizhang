@@ -1522,7 +1522,10 @@ function budgetState() {
      就算存了钱，也不压这个月的可分配 —— 这是有意为之的宽松口径，
      因为下面的「固定支出预算」本身已经压得很紧，两头同时收紧会让可分配变负。 */
   function evLock(list) {
-    return r2(list.reduce((s, e) => s + e.balance + e.need, 0));
+    // 单个活动要占的钱 = 余额 + 还差；花超了（balance < 0）时这一项归 0：
+    // 多花的那部分已经真的从现金里出去了，不能变成负数去抵扣别的活动的锁定，
+    // 否则花超反而让「可分配 / 能自由花」变多。
+    return r2(list.reduce((s, e) => s + Math.max(0, e.balance + e.need), 0));
   }
   const evNeed = evRows2.reduce((s, e) => s + e.need, 0);
   // 本月内到期的（没写日期的算长线，不计入本月）

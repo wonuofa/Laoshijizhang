@@ -962,6 +962,8 @@ const UI = (() => {
       const pctTxt = pct > 100 ? String(Math.round(pct * 10) / 10) : String(Math.round(pct));
       const pctCls = pct >= 130 ? 'purple' : pct > 100 ? 'over' : '';
       const balTxt = balPct > 100 ? String(Math.round(balPct * 10) / 10) : String(Math.round(balPct));
+      // 花超了（已存 − 已花 + 已回 < 0）：主数字改成「超 X」，不能再写「还剩 −X」
+      const over = e.balance < -0.005;
       const storeTag = e.store ? `<span class="tag gray">${esc(e.store)}</span>` : '';
 
       // 这个活动下面的每一笔（花出去的 + 退回来的），点一行能进去改
@@ -991,8 +993,8 @@ const UI = (() => {
           </div>
           <div class="sm">
             <span>已存 ${money(e.funded)}</span>
-            <span>已花 ${money(e.net)}</span>
-            ${e.back > 0 ? `<span>已退 ${money(e.back)}</span>` : ''}
+            <span>已花 ${money(e.spent)}</span>
+            ${e.back > 0 ? `<span>已回 ${money(e.back)}</span>` : ''}
           </div>
           ${fold}
           <div class="acts">
@@ -1008,17 +1010,20 @@ const UI = (() => {
           <span class="pct">${e.date ? cd : ''}</span></div>
 
         <div class="pitem-main">
-          <b>${minus(e.balance)}</b>
-          <span class="unit">还剩</span>
+          ${over
+            ? `<b style="color:var(--red)">超 ${money(-e.balance)}</b>`
+            : `<b>${minus(e.balance)}</b><span class="unit">还剩</span>`}
           <span class="goal">${goal}</span>
         </div>
         <div class="sm">
           <span>已存 ${money(e.funded)}</span>
-          <span>已花 ${money(e.net)}</span>
-          ${e.back > 0 ? `<span>已退 ${money(e.back)}</span>` : ''}
+          <span>已花 ${money(e.spent)}</span>
+          ${e.back > 0 ? `<span>已回 ${money(e.back)}</span>` : ''}
           ${e.need > 0
             ? `<span style="color:var(--amber)">${t.short} ${money(e.need)}</span>`
-            : `<span style="color:var(--accent)">${t.enough}</span>`}
+            : over
+              ? `<span style="color:var(--red)">已花超过已存</span>`
+              : `<span style="color:var(--accent)">${t.enough}</span>`}
         </div>
 
         ${fold}
